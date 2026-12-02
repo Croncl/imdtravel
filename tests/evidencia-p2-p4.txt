@@ -1,85 +1,100 @@
 
-== A1. P2 — /convert sempre errado (FAULT_CONVERT_P=1 FAULT_CONVERT_TTL_SEC=0)
-  compra  1: HTTP 503 em    76ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  2: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  3: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  4: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  5: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  6: HTTP 503 em     4ms  {"dependency":"convert","reason":"circuit-open"}
-  compra  7: HTTP 503 em     4ms  {"dependency":"convert","reason":"circuit-open"}
-  compra  8: HTTP 503 em     4ms  {"dependency":"convert","reason":"circuit-open"}
-  ok P1: todas as compras de p2a responderam antes de 5000ms
-  ok nenhuma compra deu 201 com taxa errada
-  ok todas responderam 503 do convert (invalid-response ou circuit-open)
-  ok nenhuma linha em /sales
-  ok nenhum POST /sell chegou ao AirlinesHub (nenhum assento gasto)
-  ok log do IMDTravel registrou rate.rejected
+== normal — sem falha
+  compra  1: HTTP 201 em  1047ms  {"transactionId":"e38ab4ab-8512-4703-b091-a80941a5812b","rate":5.5022,"degradations":[]}
+  compra  2: HTTP 201 em   813ms  {"transactionId":"b3a93c2b-8019-4688-bd7e-bcd75eb2bdf0","rate":5.4993,"degradations":[]}
+  compra  3: HTTP 201 em   807ms  {"transactionId":"3f923212-79af-4409-8328-4defa1ed595f","rate":5.4993,"degradations":[]}
+  compra  4: HTTP 201 em   419ms  {"transactionId":"a87299b5-5ad5-4079-8e9c-f0dfa3bc731a","rate":5.4993,"degradations":[]}
+  compra  5: HTTP 201 em   732ms  {"transactionId":"e568a7cb-0f0c-4692-a4ac-c0c78ffce044","rate":5.4993,"degradations":[]}
+  ok P1: todas responderam antes de 5000ms
+  balanço: assentos consumidos 5 / vendas em /sales 5 / bônus 5
+  ok P4: 5 × 201 com degraded=false e degradations=[]
+  ok balanço 5/5/5
 
-== A2. P2 — /convert errado em metade das vezes (FAULT_CONVERT_P=0.5)
-  compra  1: HTTP 201 em   728ms  {"transactionId":"8e461665-7ce0-487e-b113-a4268819b55a","rate":5.5135,"valueBRL":2588.59,"degradations":[]}
-  compra  2: HTTP 503 em    19ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  3: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  4: HTTP 201 em   493ms  {"transactionId":"47c1c8dc-1a54-43e9-9894-9e3eb63dca06","rate":5.5135,"valueBRL":2588.59,"degradations":[]}
-  compra  5: HTTP 201 em   698ms  {"transactionId":"3255e7fa-d0a2-4833-8ae1-eda5ffea8a8d","rate":5.5135,"valueBRL":2588.59,"degradations":[]}
-  compra  6: HTTP 201 em   650ms  {"transactionId":"73c1be61-81f7-41b4-b33f-98183bea6345","rate":5.5135,"valueBRL":2588.59,"degradations":[]}
-  compra  7: HTTP 201 em   877ms  {"transactionId":"f77222ad-ce2f-4685-8983-0b630071e29f","rate":5.5135,"valueBRL":2588.59,"degradations":[]}
-  compra  8: HTTP 503 em     7ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  9: HTTP 503 em     7ms  {"dependency":"convert","reason":"invalid-response"}
-  compra 10: HTTP 503 em     6ms  {"dependency":"convert","reason":"invalid-response"}
-  ok P1: todas as compras de p2b responderam antes de 5000ms
-  vendas gravadas: 5 de 10 compras
-  ok toda venda gravada tem rate numérico em [5.0, 6.0]
-  ok todo valueBRL = valueUSD × rate (±0,01)
-  ok toda compra 201 devolveu rate válido ao cliente
+== tempo — FAULT_FLIGHT_P=1 FAULT_FLIGHT_TTL_SEC=3
+  compra  1: HTTP 503 em  1010ms  {"dependency":"flight","reason":"timeout"}
+  compra  2: HTTP 503 em  1002ms  {"dependency":"flight","reason":"timeout"}
+  compra  3: HTTP 503 em  1003ms  {"dependency":"flight","reason":"timeout"}
+  compra  4: HTTP 201 em   751ms  {"transactionId":"9466ed15-2ad9-4461-8fc2-ab73a63aebfd","rate":5.5174,"degradations":[]}
+  compra  5: HTTP 503 em  1002ms  {"dependency":"flight","reason":"timeout"}
+  ok P1: todas responderam antes de 5000ms
+  balanço: assentos consumidos 1 / vendas em /sales 1 / bônus 1
+  ok balanço fecha: assentos = vendas = bônus
 
-== B1/C2. P3 + P4 — Omissão no /sell (FAULT_SELL_P=1 FAULT_SELL_TTL_SEC=15)
-  compra  1: HTTP 200 em  2048ms  {"transactionId":null,"rate":5.4929,"valueBRL":2578.92,"degradations":["sell-unconfirmed"]}
-  compra  2: HTTP 200 em  2009ms  {"transactionId":null,"rate":5.4929,"valueBRL":2578.92,"degradations":["sell-unconfirmed"]}
-  compra  3: HTTP 200 em  2009ms  {"transactionId":null,"rate":5.4929,"valueBRL":2578.92,"degradations":["sell-unconfirmed"]}
-  compra  4: HTTP 200 em  2009ms  {"transactionId":null,"rate":5.4821,"valueBRL":2573.85,"degradations":["sell-unconfirmed"]}
-  compra  5: HTTP 200 em  2007ms  {"transactionId":null,"rate":5.4821,"valueBRL":2573.85,"degradations":["sell-unconfirmed"]}
-  compra  6: HTTP 503 em     8ms  {"dependency":"sell","reason":"circuit-open"}
-  compra  7: HTTP 503 em     7ms  {"dependency":"sell","reason":"circuit-open"}
-  ok P1: todas as compras de p3 responderam antes de 5000ms
-  assentos: 20 → 15 (consumidos: 5); POST /sell recebidos: 5
-  ok P3: cada cid chegou ao /sell no máximo 1 vez
-  ok P3: assentos consumidos = /sell recebidos ≤ compras
+== omissao — FAULT_SELL_P=1 FAULT_SELL_TTL_SEC=5
+  compra  1: HTTP 200 em  2111ms  {"transactionId":null,"rate":5.5086,"degradations":["sell-unconfirmed"]}
+  compra  2: HTTP 200 em  2013ms  {"transactionId":null,"rate":5.5105,"degradations":["sell-unconfirmed"]}
+  compra  3: HTTP 200 em  2012ms  {"transactionId":null,"rate":5.5105,"degradations":["sell-unconfirmed"]}
+  compra  4: HTTP 200 em  2013ms  {"transactionId":null,"rate":5.5105,"degradations":["sell-unconfirmed"]}
+  compra  5: HTTP 200 em  1063ms  {"transactionId":null,"rate":5.5105,"degradations":["sell-unconfirmed"]}
+  ok P1: todas responderam antes de 5000ms
+  balanço: assentos consumidos 5 / vendas em /sales 5 / bônus 5
   ok P4: nenhuma compra deu 201 (nenhuma venda foi confirmada)
-  ok P4: as compras sem resposta deram 200 com sell-unconfirmed e transactionId=null
-  ok P4: depois do breaker abrir, 503 circuit-open (nada enviado)
-  ok P4: compras incertas fora de /sales
+  ok P4: 5 × 200 com sell-unconfirmed e transactionId=null
+  ok P3: cada cid chegou ao /sell no máximo 1 vez
+  ok P3: assentos consumidos = /sell recebidos (5)
+  ok balanço 5/5/5 (venda incerta registrada e com bônus)
+  ok P4: as vendas incertas estão em /sales com confirmed=false
   ok P4: log registrou sell.unconfirmed
 
-== B2. P3 — as quatro falhas juntas
-  compra  1: HTTP 503 em  1010ms  {"dependency":"flight","reason":"timeout"}
+== resposta — FAULT_CONVERT_P=1 FAULT_CONVERT_TTL_SEC=0
+  compra  1: HTTP 503 em    69ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  2: HTTP 503 em    10ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  3: HTTP 503 em     9ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  4: HTTP 503 em     9ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  5: HTTP 503 em     9ms  {"dependency":"convert","reason":"invalid-response"}
+  ok P1: todas responderam antes de 5000ms
+  balanço: assentos consumidos 0 / vendas em /sales 0 / bônus 0
+  ok P2: nenhuma compra deu 201 com taxa errada
+  ok P2: todas 503 do convert (invalid-response ou circuit-open)
+  ok P2: nenhum POST /sell enviado — balanço 0/0/0
+  ok P2: log registrou rate.rejected
+
+== resposta em metade das vezes — FAULT_CONVERT_P=0.5 FAULT_CONVERT_TTL_SEC=0
+  compra  1: HTTP 503 em    67ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  2: HTTP 503 em    10ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  3: HTTP 503 em     9ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  4: HTTP 503 em     9ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  5: HTTP 201 em   617ms  {"transactionId":"a5f60249-e6d8-4387-8be7-cb2c5e6b1558","rate":5.5043,"degradations":[]}
+  compra  6: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  7: HTTP 503 em     5ms  {"dependency":"convert","reason":"circuit-open"}
+  compra  8: HTTP 503 em     5ms  {"dependency":"convert","reason":"circuit-open"}
+  compra  9: HTTP 503 em     4ms  {"dependency":"convert","reason":"circuit-open"}
+  compra 10: HTTP 503 em     4ms  {"dependency":"convert","reason":"circuit-open"}
+  ok P1: todas responderam antes de 5000ms
+  balanço: assentos consumidos 1 / vendas em /sales 1 / bônus 1
+  ok P2: toda venda gravada tem rate numérico em [5.0, 6.0]
+  ok P2: todo valueBRL = valueUSD × rate (±0,01) — a conta do cenario.sh
+  ok balanço fecha: assentos = vendas = bônus
+
+== crash — FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=10
+  compra  1: HTTP 201 em   851ms  {"transactionId":"10662968-dbd8-4c82-bbd9-ba6501ebe249","rate":5.4876,"degradations":["bonus-deferred"]}
+  compra  2: HTTP 201 em   502ms  {"transactionId":"41148002-29ad-4811-9a95-65e4e5f953ca","rate":5.4743,"degradations":["bonus-deferred"]}
+  compra  3: HTTP 201 em   406ms  {"transactionId":"5765b9a0-19de-4b6d-8239-8edfd91464cc","rate":5.4743,"degradations":["bonus-deferred"]}
+  compra  4: HTTP 201 em   525ms  {"transactionId":"251b068a-f0c9-444f-a212-e14283f95fee","rate":5.4743,"degradations":["bonus-deferred"]}
+  compra  5: HTTP 201 em   796ms  {"transactionId":"0bb7e9ee-0693-469c-bdb1-5b022ede9c93","rate":5.4743,"degradations":["bonus-deferred"]}
+  ok P1: todas responderam antes de 5000ms
+  esperando o Fidelity voltar para contar os bônus...
+  balanço: assentos consumidos 5 / vendas em /sales 5 / bônus 0
+  ok P4: 5 × 201 — venda confirmada, o Fidelity não derruba a compra
+  ok P4: todas com degradations=["bonus-deferred"]
+  ok assentos = vendas = 5
+  (bônus: 0 de 5 — o reenvio depois que o Fidelity volta é o P5)
+
+== as quatro falhas juntas
+  compra  1: HTTP 503 em  1011ms  {"dependency":"flight","reason":"timeout"}
   compra  2: HTTP 503 em  1003ms  {"dependency":"flight","reason":"timeout"}
-  compra  3: HTTP 503 em  1006ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  4: HTTP 503 em     8ms  {"dependency":"convert","reason":"invalid-response"}
-  compra  5: HTTP 200 em  2007ms  {"transactionId":null,"rate":5.4959,"valueBRL":2580.33,"degradations":["sell-unconfirmed"]}
-  compra  6: HTTP 503 em  1002ms  {"dependency":"flight","reason":"timeout"}
-  compra  7: HTTP 503 em  1002ms  {"dependency":"flight","reason":"timeout"}
+  compra  3: HTTP 503 em  1004ms  {"dependency":"flight","reason":"timeout"}
+  compra  4: HTTP 200 em  2089ms  {"transactionId":null,"rate":5.5146,"degradations":["sell-unconfirmed"]}
+  compra  5: HTTP 503 em    20ms  {"dependency":"convert","reason":"invalid-response"}
+  compra  6: HTTP 503 em  1003ms  {"dependency":"flight","reason":"timeout"}
+  compra  7: HTTP 503 em     2ms  {"dependency":"flight","reason":"circuit-open"}
   compra  8: HTTP 503 em     1ms  {"dependency":"flight","reason":"circuit-open"}
   compra  9: HTTP 503 em     1ms  {"dependency":"flight","reason":"circuit-open"}
   compra 10: HTTP 503 em     1ms  {"dependency":"flight","reason":"circuit-open"}
-  ok P1: todas as compras de p3j responderam antes de 5000ms
-  assentos consumidos: 1; POST /sell recebidos: 1; compras 201: 0
+  ok P1: todas responderam antes de 5000ms
+  balanço: assentos consumidos 1 / vendas em /sales 1 / bônus 1
   ok P3: cada cid chegou ao /sell no máximo 1 vez
-  ok P3: assentos consumidos ≤ compras
-  ok P4: linhas em /sales = compras 201 (só venda confirmada é gravada)
+  ok P3: assentos consumidos = vendas registradas
+  ok P4: vendas = compras 201 + compras 200
 
-== C1. P4 — sem falha
-  compra  1: HTTP 201 em   993ms  {"transactionId":"567c434d-7808-4071-b80d-d8b6497095df","rate":5.4939,"valueBRL":2579.39,"degradations":[]}
-  compra  2: HTTP 201 em   472ms  {"transactionId":"025c59f4-030b-4a90-bb17-52738d6c6ea3","rate":5.4939,"valueBRL":2579.39,"degradations":[]}
-  ok P1: todas as compras de p4n responderam antes de 5000ms
-  ok 201 com degraded=false e degradations=[]
-
-== C3. P4 — Crash do Fidelity (FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=15)
-  compra  1: HTTP 201 em  1003ms  {"transactionId":"4136953c-9b17-4339-8e92-7999c629a79c","rate":5.4879,"valueBRL":2576.57,"degradations":["bonus-deferred"]}
-  compra  2: HTTP 201 em   867ms  {"transactionId":"c9a34fef-f2bf-4951-bcea-ffc46744a8a9","rate":5.4879,"valueBRL":2576.57,"degradations":["bonus-deferred"]}
-  compra  3: HTTP 201 em   495ms  {"transactionId":"c0497530-4654-47b8-80fb-26caaf431e32","rate":5.4879,"valueBRL":2576.57,"degradations":["bonus-deferred"]}
-  ok P1: todas as compras de p4c responderam antes de 5000ms
-  ok todas 201: a venda foi confirmada, o Fidelity não derruba a compra
-  ok todas com degradations=["bonus-deferred"]
-  ok as 3 vendas estão em /sales
-
-== Resumo: 28 passaram, 0 falharam
+== Resumo: 30 passaram, 0 falharam

@@ -7,7 +7,10 @@ const SALES_FILE = join(SALES_DIR, 'sales.jsonl');
 
 export interface Sale {
   correlationId: string;
-  transactionId: string;
+  // null quando a venda não foi confirmada pelo AirlinesHub (Omissão).
+  transactionId: string | null;
+  // false: o /sell foi enviado e não respondeu; a venda é tida como feita (P4).
+  confirmed: boolean;
   flight: string;
   day: string;
   user: string;
