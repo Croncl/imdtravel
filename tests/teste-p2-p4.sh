@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 #
-# teste-p2-p4.sh — demonstra P2 (nenhum valor inválido), P3 (no máximo um
-# assento por compra) e P4 (resposta honesta) com as falhas injetadas ligadas.
+# teste-p2-p4.sh — demonstra P2 (nenhum valor inválido), P3 (no máximo um assento
+# por compra) e P4 (resposta honesta) nas condições do ./cenario.sh, que é a
+# referência: mesmos parâmetros de falha, mesmo (voo, dia), compras sobrepostas (uma
+# a cada INTERVALO s, sem esperar a anterior) e o mesmo balanço
+# (assentos consumidos × vendas em /sales × bônus no Fidelity).
 #
 # Uso:  ./tests/teste-p2-p4.sh
 #       ./tests/teste-p2-p4.sh | tee tests/evidencia-p2-p4.txt
+#       INTERVALO=2 ./tests/teste-p2-p4.sh
 #
-# P2 — Resposta (/convert com rate errado)
-#   A1. p=1: nenhuma compra 201, todas 503 do convert; nenhuma linha em /sales;
-#       nenhum /sell chegou ao AirlinesHub (taxa rejeitada nunca custa assento).
-#   A2. p=0.5: toda venda gravada tem rate em [5, 6] e valueBRL = valueUSD × rate.
-# P3 — Omissão (/sell vende e não responde), sozinha e com as 4 falhas juntas
-#   B. Cada cid chega ao /sell no máximo 1 vez; assentos consumidos = /sell recebidos.
-# P4 — status e degradations
-#   C1. Normal: 201, degraded=false.
-#   C2. Omissão: 200 + sell-unconfirmed, transactionId=null, fora de /sales;
-#       depois do breaker do sell abrir, 503 circuit-open (nada enviado).
-#   C3. Crash do Fidelity: 201 + bonus-deferred, venda gravada em /sales.
+# Cenários (p, ttlSec como no cenario.sh):
+#   normal            5 × 201, degradations=[]; balanço 5/5/5
+#   tempo (1, 3)      balanço fecha (assentos = vendas = bônus)
+#   omissao (1, 5)    5 × 200 sell-unconfirmed; balanço 5/5/5, vendas confirmed=false;
+#                     cada cid chega ao /sell no máximo 1 vez (P3)
+#   resposta (1, 0)   nenhum 201, todas 503 do convert; balanço 0/0/0, nenhum /sell (P2)
+#   resposta (0.5, 0) toda venda com rate em [5, 6] e valueBRL = valueUSD × rate (P2)
+#   crash (1, 10)     5 × 201 bonus-deferred; assentos = vendas = 5. Bônus só
+#                     informado: o reenvio depois que o Fidelity volta é o P5.
+#   4 falhas juntas   /sell por cid ≤ 1; assentos = vendas
 # Em todos: resposta antes de 5000ms (P1).
-#
-# Cada cenário recria as dependências (estoque cheio) e reinicia o IMDTravel.
-# No fim, todas as falhas são desligadas.
 #
 # Requer: docker compose, curl, jq. O sistema já construído (docker compose build).
 
@@ -28,6 +28,7 @@ set -u
 cd "$(dirname "$0")/.."
 
 IMDTRAVEL="${IMDTRAVEL:-http://localhost:${IMDTRAVEL_HOST_PORT:-8080}}"
+INTERVALO="${INTERVALO:-1}"
 PRAZO_MS=5000
 VOO="IMD200"
 DIA="2026-12-05"
@@ -47,6 +48,7 @@ FALHOU=0
 verde()    { printf '\033[32m%s\033[0m' "$1"; }
 vermelho() { printf '\033[31m%s\033[0m' "$1"; }
 secao()    { printf '\n== %s\n' "$1"; }
+bool()     { if "$@"; then echo 1; else echo 0; fi; }
 
 # confere "descrição" "condição verdadeira?" (0/1) "detalhe se falhar"
 confere() {
@@ -56,23 +58,20 @@ confere() {
         FALHOU=$((FALHOU + 1)); printf '  %s %s — %s\n' "$(vermelho FALHOU)" "$1" "$3"
     fi
 }
-sim() { if "$@"; then echo 1; else echo 0; fi; }
+
+reiniciar_imdtravel() {
+    docker compose restart imdtravel >/dev/null 2>&1
+    docker compose up -d --no-deps --wait imdtravel >/dev/null 2>&1
+}
 
 desligar_falhas() {
-    docker compose up -d --wait --no-build >/dev/null 2>&1
+    docker compose up -d --wait --no-build airlineshub exchange fidelity >/dev/null 2>&1
+    reiniciar_imdtravel
 }
 trap 'desligar_falhas; rm -rf "$TMP"' EXIT
 
-esperar_imdtravel() {
-    for _ in $(seq 1 60); do
-        curl -fs "$IMDTRAVEL/health" >/dev/null 2>&1 && return 0
-        sleep 1
-    done
-    echo "o IMDTravel não ficou saudável" >&2; exit 1
-}
-
-# subir_com "FAULT_X_P=1 ..." — recria as dependências com só essas falhas
-# ligadas e reinicia o IMDTravel (breakers fechados, estoque cheio).
+# subir_com "FAULT_X_P=1 ..." — como o cenario.sh: recria as três dependências já com
+# a falha (estoque cheio) e reinicia o IMDTravel (breakers fechados, cache de DNS limpo).
 subir_com() {
     # shellcheck disable=SC2086
     if ! env $1 docker compose up -d --wait --no-build --force-recreate \
@@ -81,56 +80,75 @@ subir_com() {
         docker compose ps --status running fidelity | grep -q fidelity \
             || { cat "$TMP/up.log" >&2; exit 1; }
     fi
-    docker compose restart imdtravel >/dev/null 2>&1
-    esperar_imdtravel
+    reiniciar_imdtravel
+    ASSENTOS_ANTES="$(docker compose exec -T airlineshub printenv CATALOG_SEATS | tr -d '\r')"
     LIMITE_LOG="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    sleep 1
 }
 
-assentos() {
-    docker compose exec -T airlineshub curl -s "http://localhost:8080/flight?flight=$VOO&day=$DIA" \
-        < /dev/null | jq -r '.seatsAvailable'
-}
-
-# compra <cid> — imprime "status ms" e guarda o corpo em $TMP/<cid>.json
-compra() {
-    local out
-    out="$(curl -s -o "$TMP/$1.json" -w '%{http_code} %{time_total}' --max-time 60 \
-        -X POST "$IMDTRAVEL/buyTicket" \
-        -H 'Content-Type: application/json' -H "X-Correlation-Id: $1" \
-        -d "{\"flight\":\"$VOO\",\"day\":\"$DIA\",\"user\":\"$EXEC-p24\"}")"
-    LC_ALL=C awk '{ printf "%s %d\n", $1, $2 * 1000 }' <<< "$out"
-}
-
-resumo_corpo() {
-    jq -c 'if .error then {dependency, reason}
-           else {transactionId, rate, valueBRL, degradations} end' \
-        "$TMP/$1.json" 2>/dev/null || head -c 200 "$TMP/$1.json"
-}
-
-# compras <prefixo> <n> — faz n compras; status em $TMP/<prefixo>.status ("cid status ms")
+# compras <prefixo> <n> — dispara n compras para um usuário novo, uma a cada INTERVALO s,
+# sem esperar a anterior (como o cenario.sh). Resultado em $TMP/<prefixo>.status
+# ("cid status ms") e corpos em $TMP/<cid>.json.
 compras() {
-    local pre="$1" n="$2" i cid status ms
+    local pre="$1" n="$2" i cid
+    USUARIO="$EXEC$pre"
+    for i in $(seq 1 "$n"); do
+        cid="$EXEC-$pre-$i"
+        (
+            r="$(curl -s -o "$TMP/$cid.json" -w '%{http_code} %{time_total}' --max-time 60 \
+                -X POST "$IMDTRAVEL/buyTicket" \
+                -H 'Content-Type: application/json' -H "X-Correlation-Id: $cid" \
+                -d "{\"flight\":\"$VOO\",\"day\":\"$DIA\",\"user\":\"$USUARIO\"}")"
+            LC_ALL=C awk -v c="$cid" '{ printf "%s %s %d\n", c, $1, $2 * 1000 }' \
+                <<< "$r" > "$TMP/$cid.res"
+        ) &
+        [ "$i" -lt "$n" ] && sleep "$INTERVALO"
+    done
+    wait
     : > "$TMP/$pre.status"
     for i in $(seq 1 "$n"); do
         cid="$EXEC-$pre-$i"
-        read -r status ms <<< "$(compra "$cid")"
-        printf '  compra %2d: HTTP %s em %5dms  %s\n' "$i" "$status" "$ms" "$(resumo_corpo "$cid")"
-        echo "$cid $status $ms" >> "$TMP/$pre.status"
+        cat "$TMP/$cid.res" >> "$TMP/$pre.status"
+        read -r _ status ms < "$TMP/$cid.res"
+        printf '  compra %2d: HTTP %s em %5dms  %s\n' "$i" "$status" "$ms" \
+            "$(jq -c 'if .error then {dependency, reason}
+                      else {transactionId, rate, degradations} end' "$TMP/$cid.json" 2>/dev/null)"
     done
-    confere "P1: todas as compras de $pre responderam antes de ${PRAZO_MS}ms" \
+    confere "P1: todas responderam antes de ${PRAZO_MS}ms" \
         "$(awk -v p="$PRAZO_MS" '$2 == "000" || $3 >= p { r = 1 } END { print r ? 0 : 1 }' \
             "$TMP/$pre.status")" "alguma passou do prazo"
 }
 
 conta_status() { awk -v s="$2" '$2 == s' "$TMP/$1.status" | wc -l | tr -d ' '; }
 
-# linhas de /sales com os cids de um prefixo desta execução
-vendas_de() {
-    curl -s "$IMDTRAVEL/sales" | jq --arg p "$EXEC-$1-" \
-        '[.[] | select(.correlationId | startswith($p))]'
+# corpos <prefixo> <filtro jq> — quantas respostas do prefixo satisfazem o filtro
+corpos() { jq -s "[.[] | select($2)] | length" "$TMP"/"$EXEC"-"$1"-*.json; }
+
+# balanco [crash] — como o cenario.sh: assentos consumidos, vendas do usuário em /sales,
+# bônus do usuário no Fidelity. Preenche CONSUMIDOS, VENDAS, BONUS e $TMP/vendas.json.
+balanco() {
+    if [ "${1:-}" = crash ]; then
+        echo "  esperando o Fidelity voltar para contar os bônus..."
+        for _ in $(seq 1 45); do
+            docker compose exec -T imdtravel curl -sf --max-time 2 \
+                http://fidelity:8080/health >/dev/null 2>&1 && break
+            sleep 1
+        done
+    fi
+    local depois
+    depois="$(docker compose exec -T airlineshub curl -s --max-time 60 \
+        "http://localhost:8080/flight?flight=$VOO&day=$DIA" < /dev/null | jq -r '.seatsAvailable')"
+    CONSUMIDOS=$(( ASSENTOS_ANTES - depois ))
+    curl -s "$IMDTRAVEL/sales" | jq -c --arg u "$USUARIO" '[.[] | select(.user == $u)]' \
+        > "$TMP/vendas.json"
+    VENDAS="$(jq length "$TMP/vendas.json")"
+    BONUS="$(docker compose exec -T imdtravel curl -s --max-time 5 \
+        "http://fidelity:8080/points?user=$USUARIO" < /dev/null | jq -r '.entries | length' 2>/dev/null)"
+    [ -z "$BONUS" ] && BONUS="?"
+    echo "  balanço: assentos consumidos $CONSUMIDOS / vendas em /sales $VENDAS / bônus $BONUS"
 }
 
-# quantas vezes cada cid do prefixo chegou ao POST /sell do AirlinesHub (máximo)
+# quantas vezes, no máximo, um cid do prefixo chegou ao POST /sell do AirlinesHub
 max_sell_por_cid() {
     docker compose logs airlineshub --no-log-prefix --since "$LIMITE_LOG" 2>/dev/null \
         | grep '"event":"requisicao.recebida"' | grep '"path":"/sell"' \
@@ -145,110 +163,113 @@ total_sell() {
 }
 
 log_imdtravel_tem() {
-    docker compose logs imdtravel --no-log-prefix --since "$LIMITE_LOG" 2>/dev/null \
-        | grep -q "$1"
+    docker compose logs imdtravel --no-log-prefix --since "$LIMITE_LOG" 2>/dev/null | grep -q "$1"
 }
 
-# ------------------------------------------------------------------ P2
+# ------------------------------------------------------------------ normal
 
-secao "A1. P2 — /convert sempre errado (FAULT_CONVERT_P=1 FAULT_CONVERT_TTL_SEC=0)"
-subir_com "FAULT_CONVERT_P=1 FAULT_CONVERT_TTL_SEC=0"
-compras p2a 8
-confere "nenhuma compra deu 201 com taxa errada" "$(sim [ "$(conta_status p2a 201)" = 0 ])" \
-    "$(conta_status p2a 201) compras 201"
-confere "todas responderam 503 do convert (invalid-response ou circuit-open)" \
-    "$(sim [ "$(jq -s '[.[] | select(.dependency == "convert")] | length' \
-        "$TMP"/"$EXEC"-p2a-*.json)" = 8 ])" "nem todas foram 503 do convert"
-confere "nenhuma linha em /sales" "$(sim [ "$(vendas_de p2a | jq length)" = 0 ])" \
-    "$(vendas_de p2a | jq length) linhas"
-confere "nenhum POST /sell chegou ao AirlinesHub (nenhum assento gasto)" \
-    "$(sim [ "$(total_sell p2a)" = 0 ])" "$(total_sell p2a) /sell"
-confere "log do IMDTravel registrou rate.rejected" \
-    "$(sim log_imdtravel_tem '"event":"rate.rejected"')" "sem rate.rejected"
+secao "normal — sem falha"
+subir_com ""
+compras normal 5
+balanco
+confere "P4: 5 × 201 com degraded=false e degradations=[]" \
+    "$(bool [ "$(corpos normal '.degraded == false and .degradations == []')" = 5 ])" \
+    "$(conta_status normal 201) compras 201"
+confere "balanço 5/5/5" \
+    "$(bool [ "$CONSUMIDOS/$VENDAS/$BONUS" = "5/5/5" ])" "$CONSUMIDOS/$VENDAS/$BONUS"
 
-secao "A2. P2 — /convert errado em metade das vezes (FAULT_CONVERT_P=0.5)"
-subir_com "FAULT_CONVERT_P=0.5 FAULT_CONVERT_TTL_SEC=0"
-compras p2b 10
-vendas_de p2b > "$TMP/p2b-vendas.json"
-echo "  vendas gravadas: $(jq length "$TMP/p2b-vendas.json") de 10 compras"
-confere "toda venda gravada tem rate numérico em [5.0, 6.0]" \
-    "$(jq '[.[] | select((.rate | type) != "number" or .rate < 5 or .rate > 6)] | length == 0' \
-        "$TMP/p2b-vendas.json" | sed 's/true/1/;s/false/0/')" "venda com taxa fora da faixa"
-confere "todo valueBRL = valueUSD × rate (±0,01)" \
-    "$(jq '[.[] | select(((.valueUSD * .rate) - .valueBRL) | fabs > 0.01)] | length == 0' \
-        "$TMP/p2b-vendas.json" | sed 's/true/1/;s/false/0/')" "valueBRL inconsistente"
-confere "toda compra 201 devolveu rate válido ao cliente" \
-    "$(awk '$2 == "201" { print $1 }' "$TMP/p2b.status" | while read -r c; do
-        jq '.rate' "$TMP/$c.json"; done \
-        | awk 'BEGIN { ok = 1 } $1 < 5 || $1 > 6 { ok = 0 } END { print ok }')" \
-    "rate inválido numa resposta 201"
+# ------------------------------------------------------------------ tempo
 
-# ------------------------------------------------------------------ P3 + P4
+secao "tempo — FAULT_FLIGHT_P=1 FAULT_FLIGHT_TTL_SEC=3"
+subir_com "FAULT_FLIGHT_P=1 FAULT_FLIGHT_TTL_SEC=3"
+compras tempo 5
+balanco
+confere "balanço fecha: assentos = vendas = bônus" \
+    "$([ "$CONSUMIDOS" = "$VENDAS" ] && [ "$VENDAS" = "$BONUS" ] && echo 1 || echo 0)" \
+    "$CONSUMIDOS/$VENDAS/$BONUS"
 
-secao "B1/C2. P3 + P4 — Omissão no /sell (FAULT_SELL_P=1 FAULT_SELL_TTL_SEC=15)"
-subir_com "FAULT_SELL_P=1 FAULT_SELL_TTL_SEC=15"
-ANTES="$(assentos)"
-compras p3 7
-DEPOIS="$(assentos)"
-SELLS="$(total_sell p3)"
-echo "  assentos: $ANTES → $DEPOIS (consumidos: $((ANTES - DEPOIS))); POST /sell recebidos: $SELLS"
-confere "P3: cada cid chegou ao /sell no máximo 1 vez" \
-    "$(sim [ "$(max_sell_por_cid p3)" -le 1 ])" "algum cid chegou $(max_sell_por_cid p3) vezes"
-confere "P3: assentos consumidos = /sell recebidos ≤ compras" \
-    "$([ "$((ANTES - DEPOIS))" = "$SELLS" ] && [ "$SELLS" -le 7 ] && echo 1 || echo 0)" \
-    "consumidos $((ANTES - DEPOIS)), /sell $SELLS"
+# ------------------------------------------------------------------ omissão (P3 + P4)
+
+secao "omissao — FAULT_SELL_P=1 FAULT_SELL_TTL_SEC=5"
+subir_com "FAULT_SELL_P=1 FAULT_SELL_TTL_SEC=5"
+compras omissao 5
+balanco
 confere "P4: nenhuma compra deu 201 (nenhuma venda foi confirmada)" \
-    "$(sim [ "$(conta_status p3 201)" = 0 ])" "$(conta_status p3 201) compras 201"
-N200="$(conta_status p3 200)"
-OK200="$(awk '$2 == "200" { print $1 }' "$TMP/p3.status" | while read -r c; do
-    jq -c 'select(.degraded == true and (.degradations | index("sell-unconfirmed"))
-        and .transactionId == null)' "$TMP/$c.json"; done | wc -l | tr -d ' ')"
-confere "P4: as compras sem resposta deram 200 com sell-unconfirmed e transactionId=null" \
-    "$([ "$N200" -ge 1 ] && [ "$OK200" = "$N200" ] && echo 1 || echo 0)" \
-    "$N200 compras 200, $OK200 com o corpo certo"
-confere "P4: depois do breaker abrir, 503 circuit-open (nada enviado)" \
-    "$(sim [ "$(jq -s '[.[] | select(.reason == "circuit-open")] | length' \
-        "$TMP"/"$EXEC"-p3-*.json)" -ge 1 ])" "nenhum circuit-open"
-confere "P4: compras incertas fora de /sales" "$(sim [ "$(vendas_de p3 | jq length)" = 0 ])" \
-    "$(vendas_de p3 | jq length) linhas"
+    "$(bool [ "$(conta_status omissao 201)" = 0 ])" "$(conta_status omissao 201) compras 201"
+confere "P4: 5 × 200 com sell-unconfirmed e transactionId=null" \
+    "$([ "$(conta_status omissao 200)" = 5 ] && [ "$(corpos omissao \
+        '.degraded == true and (.degradations | index("sell-unconfirmed")) and .transactionId == null')" = 5 ] \
+        && echo 1 || echo 0)" "$(conta_status omissao 200) compras 200"
+confere "P3: cada cid chegou ao /sell no máximo 1 vez" \
+    "$(bool [ "$(max_sell_por_cid omissao)" -le 1 ])" "máximo $(max_sell_por_cid omissao)"
+confere "P3: assentos consumidos = /sell recebidos ($(total_sell omissao))" \
+    "$(bool [ "$CONSUMIDOS" = "$(total_sell omissao)" ])" "$CONSUMIDOS assentos"
+confere "balanço 5/5/5 (venda incerta registrada e com bônus)" \
+    "$(bool [ "$CONSUMIDOS/$VENDAS/$BONUS" = "5/5/5" ])" "$CONSUMIDOS/$VENDAS/$BONUS"
+confere "P4: as vendas incertas estão em /sales com confirmed=false" \
+    "$(bool [ "$(jq '[.[] | select(.confirmed == false and .transactionId == null)] | length' \
+        "$TMP/vendas.json")" = 5 ])" "marca ausente"
 confere "P4: log registrou sell.unconfirmed" \
-    "$(sim log_imdtravel_tem '"event":"sell.unconfirmed"')" "sem sell.unconfirmed"
+    "$(bool log_imdtravel_tem '"event":"sell.unconfirmed"')" "sem sell.unconfirmed"
 
-secao "B2. P3 — as quatro falhas juntas"
+# ------------------------------------------------------------------ resposta (P2)
+
+secao "resposta — FAULT_CONVERT_P=1 FAULT_CONVERT_TTL_SEC=0"
+subir_com "FAULT_CONVERT_P=1 FAULT_CONVERT_TTL_SEC=0"
+compras resposta 5
+balanco
+confere "P2: nenhuma compra deu 201 com taxa errada" \
+    "$(bool [ "$(conta_status resposta 201)" = 0 ])" "$(conta_status resposta 201) compras 201"
+confere "P2: todas 503 do convert (invalid-response ou circuit-open)" \
+    "$(bool [ "$(corpos resposta '.dependency == "convert"')" = 5 ])" "nem todas"
+confere "P2: nenhum POST /sell enviado — balanço 0/0/0" \
+    "$(bool [ "$(total_sell resposta)/$CONSUMIDOS/$VENDAS/$BONUS" = "0/0/0/0" ])" \
+    "/sell $(total_sell resposta), balanço $CONSUMIDOS/$VENDAS/$BONUS"
+confere "P2: log registrou rate.rejected" \
+    "$(bool log_imdtravel_tem '"event":"rate.rejected"')" "sem rate.rejected"
+
+secao "resposta em metade das vezes — FAULT_CONVERT_P=0.5 FAULT_CONVERT_TTL_SEC=0"
+subir_com "FAULT_CONVERT_P=0.5 FAULT_CONVERT_TTL_SEC=0"
+compras resposta50 10
+balanco
+confere "P2: toda venda gravada tem rate numérico em [5.0, 6.0]" \
+    "$(jq '[.[] | select((.rate | type) != "number" or .rate < 5 or .rate > 6)] | length == 0' \
+        "$TMP/vendas.json" | sed 's/true/1/;s/false/0/')" "venda com taxa fora da faixa"
+confere "P2: todo valueBRL = valueUSD × rate (±0,01) — a conta do cenario.sh" \
+    "$(jq '[.[] | select(((.valueUSD * .rate) - .valueBRL) | fabs > 0.01)] | length == 0' \
+        "$TMP/vendas.json" | sed 's/true/1/;s/false/0/')" "valueBRL inconsistente"
+confere "balanço fecha: assentos = vendas = bônus" \
+    "$([ "$CONSUMIDOS" = "$VENDAS" ] && [ "$VENDAS" = "$BONUS" ] && echo 1 || echo 0)" \
+    "$CONSUMIDOS/$VENDAS/$BONUS"
+
+# ------------------------------------------------------------------ crash (P4)
+
+secao "crash — FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=10"
+subir_com "FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=10"
+compras crash 5
+balanco crash
+confere "P4: 5 × 201 — venda confirmada, o Fidelity não derruba a compra" \
+    "$(bool [ "$(conta_status crash 201)" = 5 ])" "$(conta_status crash 201) de 5"
+confere "P4: todas com degradations=[\"bonus-deferred\"]" \
+    "$(bool [ "$(corpos crash '.degradations == ["bonus-deferred"]')" = 5 ])" "sem bonus-deferred"
+confere "assentos = vendas = 5" \
+    "$(bool [ "$CONSUMIDOS/$VENDAS" = "5/5" ])" "$CONSUMIDOS/$VENDAS"
+echo "  (bônus: $BONUS de 5 — o reenvio depois que o Fidelity volta é o P5)"
+
+# ------------------------------------------------------------------ 4 falhas juntas (P3)
+
+secao "as quatro falhas juntas"
 subir_com "FAULT_FLIGHT_P=0.3 FAULT_FLIGHT_TTL_SEC=3 FAULT_SELL_P=0.5 FAULT_SELL_TTL_SEC=3 \
 FAULT_CONVERT_P=0.3 FAULT_CONVERT_TTL_SEC=0 FAULT_BONUS_P=0.3 FAULT_BONUS_TTL_SEC=5"
-ANTES="$(assentos)"
-compras p3j 10
-DEPOIS="$(assentos)"
-SELLS="$(total_sell p3j)"
-N201="$(conta_status p3j 201)"
-echo "  assentos consumidos: $((ANTES - DEPOIS)); POST /sell recebidos: $SELLS; compras 201: $N201"
+compras juntas 10
+balanco
 confere "P3: cada cid chegou ao /sell no máximo 1 vez" \
-    "$(sim [ "$(max_sell_por_cid p3j)" -le 1 ])" "algum cid chegou $(max_sell_por_cid p3j) vezes"
-confere "P3: assentos consumidos ≤ compras" "$(sim [ "$((ANTES - DEPOIS))" -le 10 ])" \
-    "$((ANTES - DEPOIS)) assentos para 10 compras"
-confere "P4: linhas em /sales = compras 201 (só venda confirmada é gravada)" \
-    "$(sim [ "$(vendas_de p3j | jq length)" = "$N201" ])" \
-    "$(vendas_de p3j | jq length) linhas para $N201 compras 201"
-
-secao "C1. P4 — sem falha"
-subir_com ""
-compras p4n 2
-confere "201 com degraded=false e degradations=[]" \
-    "$([ "$(conta_status p4n 201)" = 2 ] && [ "$(jq -s '[.[] | select(.degraded == false
-        and .degradations == [])] | length' "$TMP"/"$EXEC"-p4n-*.json)" = 2 ] && echo 1 || echo 0)" \
-    "status ou corpo inesperado"
-
-secao "C3. P4 — Crash do Fidelity (FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=15)"
-subir_com "FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=15"
-compras p4c 3
-confere "todas 201: a venda foi confirmada, o Fidelity não derruba a compra" \
-    "$(sim [ "$(conta_status p4c 201)" = 3 ])" "$(conta_status p4c 201) de 3"
-confere "todas com degradations=[\"bonus-deferred\"]" \
-    "$(sim [ "$(jq -s '[.[] | select(.degradations == ["bonus-deferred"])] | length' \
-        "$TMP"/"$EXEC"-p4c-*.json)" = 3 ])" "corpo sem bonus-deferred"
-confere "as 3 vendas estão em /sales" "$(sim [ "$(vendas_de p4c | jq length)" = 3 ])" \
-    "$(vendas_de p4c | jq length) linhas"
+    "$(bool [ "$(max_sell_por_cid juntas)" -le 1 ])" "máximo $(max_sell_por_cid juntas)"
+confere "P3: assentos consumidos = vendas registradas" \
+    "$(bool [ "$CONSUMIDOS" = "$VENDAS" ])" "$CONSUMIDOS assentos, $VENDAS vendas"
+confere "P4: vendas = compras 201 + compras 200" \
+    "$(bool [ "$VENDAS" = "$(( $(conta_status juntas 201) + $(conta_status juntas 200) ))" ])" \
+    "$VENDAS vendas"
 
 # ------------------------------------------------------------------ resumo
 

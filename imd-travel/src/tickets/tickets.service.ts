@@ -107,15 +107,17 @@ export class TicketsService {
       degradations,
     });
 
-    if (sellData === null) {
-      // Venda incerta: sem bônus (não se sabe se é devido) e fora de /sales,
-      // que só guarda venda confirmada. Fica o evento sell.unconfirmed no log.
-      log('buy.unconfirmed', cid, Date.now() - start, { flight, day, user });
-      return { confirmed: false, body: body(null, null) };
-    }
+    // Venda incerta (sell-unconfirmed): pelo modelo de falhas, a Omissão sempre
+    // vende o assento. Por isso segue o mesmo caminho da venda confirmada —
+    // bônus e registro em /sales —, mas marcada: confirmed=false,
+    // transactionId=null e resposta 200 (Marked Data). Assim o balanço
+    // assentos × vendas × bônus fecha (cenario.sh).
+    const confirmed = sellData !== null;
+    const transactionId = sellData?.transactionId ?? null;
 
-    // 4. Credita bônus de fidelidade. A venda já está confirmada: uma falha do
-    //    Fidelity não pode mais virar erro da compra (P4; a fila de reenvio é P5).
+    // 4. Credita bônus de fidelidade. A venda já aconteceu (ou é tida como
+    //    acontecida): uma falha do Fidelity não pode mais virar erro da compra
+    //    (P4; a fila de reenvio é P5).
     try {
       await this.fidelity.bonus(user, bonus, cid, deadline);
     } catch (err) {
@@ -127,10 +129,12 @@ export class TicketsService {
       });
     }
 
-    // Registra a venda localmente: só venda confirmada e com valores válidos.
+    // Registra a venda localmente: só com valores válidos (P2); a incerta vai
+    // marcada com confirmed=false (P4).
     this.sales.save({
       correlationId: cid,
-      transactionId: sellData.transactionId,
+      transactionId,
+      confirmed,
       flight,
       day,
       user,
@@ -140,8 +144,13 @@ export class TicketsService {
       ts: new Date().toISOString(),
     });
 
-    log('buy.ok', cid, Date.now() - start, { flight, day, user, degradations });
+    log(confirmed ? 'buy.ok' : 'buy.unconfirmed', cid, Date.now() - start, {
+      flight,
+      day,
+      user,
+      degradations,
+    });
 
-    return { confirmed: true, body: body(sellData.transactionId, bonus) };
+    return { confirmed, body: body(transactionId, bonus) };
   }
 }

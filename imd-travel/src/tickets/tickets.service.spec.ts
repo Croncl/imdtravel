@@ -50,6 +50,9 @@ describe('TicketsService', () => {
       degradations: [],
     });
     expect(t.sales.save).toHaveBeenCalledOnce();
+    expect(t.sales.save).toHaveBeenCalledWith(
+      expect.objectContaining({ transactionId: 'tx-1', confirmed: true }),
+    );
   });
 
   describe('P2 — nenhum valor inválido', () => {
@@ -74,7 +77,7 @@ describe('TicketsService', () => {
   });
 
   describe('P3 + P4 — /sell', () => {
-    it('sem resposta (sent=true): 200 incerto, sell 1 vez, sem bônus, fora de /sales', async () => {
+    it('sem resposta (sent=true): 200 incerto, sell 1 vez, bônus e /sales marcados', async () => {
       t.airlinesHub.sell.mockRejectedValue(
         new DependencyError('sell', 'timeout', 'sell excedeu 2000ms', true),
       );
@@ -82,13 +85,29 @@ describe('TicketsService', () => {
       expect(r.confirmed).toBe(false);
       expect(r.body).toMatchObject({
         transactionId: null,
-        bonus: null,
+        bonus: 350,
         degraded: true,
         degradations: ['sell-unconfirmed'],
       });
       expect(t.airlinesHub.sell).toHaveBeenCalledOnce();
-      expect(t.fidelity.bonus).not.toHaveBeenCalled();
-      expect(t.sales.save).not.toHaveBeenCalled();
+      expect(t.fidelity.bonus).toHaveBeenCalledOnce();
+      expect(t.sales.save).toHaveBeenCalledOnce();
+      expect(t.sales.save).toHaveBeenCalledWith(
+        expect.objectContaining({ transactionId: null, confirmed: false }),
+      );
+    });
+
+    it('incerto e Fidelity fora: sell-unconfirmed + bonus-deferred, ainda gravado', async () => {
+      t.airlinesHub.sell.mockRejectedValue(
+        new DependencyError('sell', 'timeout', 'sell excedeu 2000ms', true),
+      );
+      t.fidelity.bonus.mockRejectedValue(
+        new DependencyError('bonus', 'unavailable', 'ECONNREFUSED', false),
+      );
+      const r = await buy(t.service);
+      expect(r.confirmed).toBe(false);
+      expect(r.body.degradations).toEqual(['sell-unconfirmed', 'bonus-deferred']);
+      expect(t.sales.save).toHaveBeenCalledOnce();
     });
 
     it('socket hang up (sent=true) também é incerto', async () => {

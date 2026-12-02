@@ -53,9 +53,9 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 | Falha tolerada | Estratégia adotada (padrão do catálogo) | Onde está no código | Teste que demonstra |
 |---|---|---|---|
 | **P1** — Prazo total ≤ 5000 ms | **Timeout** com cancelamento da chamada (AbortController) e prazo total da compra (*deadline*); limites por dependência. Hanmer: *Watchdog* + *Realistic Threshold* | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) (deadline), `clients/*.service.ts` (limites) | [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) partes A1–A3 → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt) |
-| **P2** — Nenhum valor inválido | Hanmer: **Complete Parameter Checking** (taxa tem de ser número finito em [`RATE_MIN`, `RATE_MAX`]; preço número finito > 0) + **Error Containment Barrier** (o client rejeita; o orquestrador barra de novo antes do `/sell`, de `/sales` e da resposta). Taxa inválida conta como erro no Circuit Breaker | [`utils/validate.ts`](imd-travel/src/utils/validate.ts), [`clients/exchange.service.ts`](imd-travel/src/clients/exchange.service.ts), `getFlight` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts), barreira em [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) A1–A2 → [`tests/evidencia-p2-p4.txt`](tests/evidencia-p2-p4.txt); [`validate.spec.ts`](imd-travel/src/utils/validate.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P3** — ≤ 1 assento por compra | Hanmer: **Limit Retries** com limite **zero** para o `POST /sell`, que não é idempotente (semântica *at-most-once*): uma única chamada, nenhum retry no client, no breaker ou no orquestrador, e nenhuma "nova tentativa para descobrir". Circuito aberto não envia nada | `sell` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts) e [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) B1–B2 (`/sell` por `cid` no log do AirlinesHub ≤ 1; assentos consumidos = `/sell` recebidos); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P4** — Resposta honesta | Hanmer: **Fault Correlation** (pelo sintoma — recusa, timeout, conexão cortada — decide se o `/sell` pode ter chegado ao AirlinesHub: campo `sent` do `DependencyError`) + **Marked Data** (a resposta leva `degraded`/`degradations`) | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts) (`sent`), [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts), [`tickets/tickets.controller.ts`](imd-travel/src/tickets/tickets.controller.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) C1–C3 e B1; [`http-client.spec.ts`](imd-travel/src/utils/http-client.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
+| **P2** — Nenhum valor inválido | Hanmer: **Complete Parameter Checking** (taxa tem de ser número finito em [`RATE_MIN`, `RATE_MAX`]; preço número finito > 0) + **Error Containment Barrier** (o client rejeita; o orquestrador barra de novo antes do `/sell`, de `/sales` e da resposta). Taxa inválida conta como erro no Circuit Breaker | [`utils/validate.ts`](imd-travel/src/utils/validate.ts), [`clients/exchange.service.ts`](imd-travel/src/clients/exchange.service.ts), `getFlight` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts), barreira em [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) resposta e resposta 50% → [`tests/evidencia-p2-p4.txt`](tests/evidencia-p2-p4.txt); [`validate.spec.ts`](imd-travel/src/utils/validate.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
+| **P3** — ≤ 1 assento por compra | Hanmer: **Limit Retries** com limite **zero** para o `POST /sell`, que não é idempotente (semântica *at-most-once*): uma única chamada, nenhum retry no client, no breaker ou no orquestrador, e nenhuma "nova tentativa para descobrir". Circuito aberto não envia nada | `sell` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts) e [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) omissao e 4 falhas juntas (`/sell` por `cid` no log do AirlinesHub ≤ 1; assentos consumidos = `/sell` recebidos); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
+| **P4** — Resposta honesta | Hanmer: **Fault Correlation** (pelo sintoma — recusa, timeout, conexão cortada — decide se o `/sell` pode ter chegado ao AirlinesHub: campo `sent` do `DependencyError`) + **Marked Data** (a resposta leva `degraded`/`degradations`; a venda incerta é gravada em `/sales` com `confirmed: false`) | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts) (`sent`), [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts), [`tickets/tickets.controller.ts`](imd-travel/src/tickets/tickets.controller.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) normal, omissao, crash; [`cenario.sh`](cenario.sh) → [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt); [`http-client.spec.ts`](imd-travel/src/utils/http-client.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
 | **P5** — Fidelity não essencial | *a fazer (Tiago)* | | |
 | **P6** — Compra sob Tempo e Resposta | *a fazer (Matheus)* | | |
 | **P7** — Falha rápida e volta sozinha | **Circuit Breaker** (opossum), um por endpoint: `flight`, `convert`, `sell`, `bonus` (Nygard, *Release It!*). Hanmer: *Leaky Bucket Counter* (conta erros numa janela para separar falha persistente de transitória) | [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), `clients/*.service.ts` | [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) parte B → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt) |
@@ -84,7 +84,7 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 ### Uma única chamada ao `/sell` (P3)
 - O `POST /sell` não é idempotente, e sob Omissão o AirlinesHub vende e não responde. Reenviar venderia um segundo assento.
 - O `/sell` é chamado em um único ponto do `TicketsService`. Nenhum caminho de erro o chama de novo, e não há retry no axios nem no opossum.
-- Não há reconciliação: a venda omitida não aparece no `/sales` do AirlinesHub, então o resultado fica "desconhecido" (P4).
+- Não há reconciliação nem nova tentativa: a venda omitida não aparece no `/sales` do AirlinesHub, então o resultado fica "desconhecido" (P4).
 
 ### Resposta honesta (P4)
 O `DependencyError` informa `sent`: se o pedido **pode** ter chegado à dependência.
@@ -99,11 +99,12 @@ Com isso, o resultado do `/sell` vira o status da compra:
 | Status | Quando | `degradations` |
 |---|---|---|
 | **201** | Venda confirmada pelo AirlinesHub | `[]` ou `["bonus-deferred"]` |
-| **200** | `/sell` enviado sem resposta (`sent: true`): não se sabe se o assento foi vendido | `["sell-unconfirmed"]` |
+| **200** | `/sell` enviado sem resposta (`sent: true`): não se sabe se o assento foi vendido | `["sell-unconfirmed"]` (+ `"bonus-deferred"` se o Fidelity falhar) |
 | **503** | Falha antes do `/sell`, ou `/sell` não enviado (`sent: false`): nada foi vendido | — (corpo `{ error, dependency, reason }`) |
 | **404 / 409** | Voo ou dia inexistente / esgotado | — |
 
-- Compra **200**: `transactionId: null`, `bonus: null`, sem chamada ao `/bonus` (não se sabe se é devido) e **fora de `/sales`**, que só guarda venda confirmada. Fica o evento `sell.unconfirmed` no log (cid, voo, dia, usuário, motivo), para auditoria.
+- Compra **200**: `transactionId: null`, mas a venda é **tida como feita**: o bônus é creditado e a venda entra em `/sales` **marcada** com `confirmed: false` e `transactionId: null`. Motivo: pelo [modelo de falhas](FALHAS.md), a Omissão sempre vende o assento; descartar o registro deixaria assento vendido sem venda nem bônus — exatamente a divergência que o `cenario.sh` acusa. Com a marca, o balanço fecha (omissão: 5/5/5) e quem lê `/sales` distingue venda confirmada de incerta. Fica também o evento `sell.unconfirmed` no log (cid, voo, dia, usuário, motivo).
+- Toda linha de `/sales` traz `confirmed` (`true` quando o AirlinesHub respondeu 201).
 - Falha do `/bonus` depois da venda confirmada não derruba a compra: **201** com `bonus-deferred` e evento `bonus.failed`. A fila de reenvio do bônus é o P5.
 - Toda resposta de compra traz os campos da Parte 1 mais `degraded` (boolean) e `degradations` (lista).
 
@@ -111,7 +112,7 @@ Com isso, o resultado do `/sell` vira o status da compra:
 
 | Valor | Significado |
 |---|---|
-| `sell-unconfirmed` | O `/sell` foi enviado e não respondeu: o assento pode ou não ter sido vendido |
+| `sell-unconfirmed` | O `/sell` foi enviado e não respondeu: a venda é registrada como não confirmada (`confirmed: false`) |
 | `bonus-deferred` | Venda confirmada, mas o bônus não foi creditado nesta requisição |
 
 ## Parâmetros
@@ -140,6 +141,17 @@ Os limites do pior caso somam 1000 + 1000 + 2000 = 4000 ms até o `/sell`, abaix
 docker compose up -d --build --wait
 ./testes.sh                     # regressão da Parte 1, sem falhas (40/40)
 ./tests/teste-p1-p7.sh          # P1 e P7 com as falhas ligadas; desliga tudo no fim
-./tests/teste-p2-p4.sh          # P2, P3 e P4 com as falhas ligadas; desliga tudo no fim
+./tests/teste-p2-p4.sh          # P2, P3 e P4 nas condições do cenario.sh; desliga tudo no fim
 (cd imd-travel && pnpm test)    # testes unitários (vitest)
+./cenario.sh normal             # e tempo | omissao | resposta | crash — script de referência
 ```
+
+O [`cenario.sh`](cenario.sh) é o script de referência do professor ([Testes com falhas](TESTES-FALHAS.md)). Resultado atual em [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt):
+
+| Cenário | BASELINE (assentos/vendas/bônus) | FAULT-TOLERANT | Balanço |
+|---|---|---|---|
+| normal | 5/5/5 | 5 × 201 — 5/5/5 | ✓ |
+| tempo (1, 3) | 5/5/5, ~3,8 s | 1 × 201 + 4 × 503 em ~1 s — 1/1/1 | ✓ |
+| omissao (1, 5) | 5 × 500 — **5/0/0** | 5 × 200 `sell-unconfirmed` — 5/5/5 | ✓ |
+| resposta (1, 0) | 201 com valor errado | 5 × 503 `invalid-response` — 0/0/0 | ✓ |
+| crash (1, 10) | 5 × 500 — **5/0/0** | 5 × 201 `bonus-deferred` — 5/5/0 | ⚠ bônus: reenvio é o P5 |
