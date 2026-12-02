@@ -1,67 +1,165 @@
 #!/usr/bin/env bash
-# P5: compra confirmada durante crash do Fidelity, reinício do IMDTravel e
-# crédito exatamente uma vez depois da recuperação do Fidelity.
-set -euo pipefail
+# P5: venda confirmada com Fidelity indisponível, persistência do outbox SQLite,
+# recuperação automática e crédito único após reinício do IMDTravel.
+# Cobre pending (Fidelity já parado) e uncertain (crash durante POST /bonus).
+# Uso: ./tests/teste-p5.sh (requer imagens construídas, docker compose, curl e jq)
+set -u
 cd "$(dirname "$0")/.."
 
-for command in docker curl jq; do
-    command -v "$command" >/dev/null || { echo "falta o comando: $command" >&2; exit 2; }
+for dep in docker curl jq; do
+    command -v "$dep" >/dev/null 2>&1 || { echo "falta o comando: $dep" >&2; exit 2; }
 done
+for var in $(env | grep -o '^FAULT_[A-Z_]*'); do unset "$var"; done
 
 IMDTRAVEL="${IMDTRAVEL:-http://localhost:${IMDTRAVEL_HOST_PORT:-8080}}"
+VOO=IMD200
+DIA=2026-12-05
+EXEC="p5-$(date +%s)-$$"
 TMP="$(mktemp -d)"
-trap 'docker compose start fidelity >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
+PASSOU=0
+FALHOU=0
 
-FLIGHT=''
-DAY=''
-for flight in IMD100 IMD200 IMD300; do
-    for day in 01 02 03 04 05 06 07; do
-        candidate="2026-12-$day"
-        seats="$(docker compose exec -T airlineshub curl -fsS \
-            "http://localhost:8080/flight?flight=$flight&day=$candidate" \
-            | jq -r '.seatsAvailable')"
-        if [ "$seats" -gt 0 ]; then FLIGHT="$flight"; DAY="$candidate"; break 2; fi
+confere() {
+    if [ "$2" = 1 ]; then
+        PASSOU=$((PASSOU + 1)); printf '  ok %s\n' "$1"
+    else
+        FALHOU=$((FALHOU + 1)); printf '  FALHOU %s — %s\n' "$1" "$3"
+    fi
+}
+
+esperar_imdtravel() {
+    for _ in $(seq 1 30); do
+        curl -fsS --max-time 2 "$IMDTRAVEL/health" >/dev/null 2>&1 && return 0
+        sleep 1
     done
-done
-[ -n "$FLIGHT" ] || { echo 'sem assentos disponíveis' >&2; exit 1; }
+    echo 'o IMDTravel não ficou saudável' >&2
+    return 1
+}
 
-USER_ID="p5-$(date +%s)-$$"
-CID="$USER_ID-buy"
-docker compose stop fidelity >/dev/null
+reiniciar_imdtravel() {
+    docker compose restart imdtravel >/dev/null 2>&1 && esperar_imdtravel
+}
 
-STATUS="$(curl -sS -o "$TMP/buy.json" -w '%{http_code}' --max-time 5 \
-    -H 'Content-Type: application/json' -H "X-Correlation-Id: $CID" \
-    -d "{\"flight\":\"$FLIGHT\",\"day\":\"$DAY\",\"user\":\"$USER_ID\"}" \
-    "$IMDTRAVEL/buyTicket")"
-[ "$STATUS" = 201 ] || { echo "compra: HTTP $STATUS" >&2; exit 1; }
-jq -e '.degradations == ["bonus-deferred"] and (.transactionId | type == "string")' \
-    "$TMP/buy.json" >/dev/null
-TX="$(jq -r '.transactionId' "$TMP/buy.json")"
-BONUS="$(jq -r '.bonus' "$TMP/buy.json")"
+restaurar() {
+    docker compose up -d --no-deps --no-build --wait airlineshub exchange fidelity >/dev/null 2>&1
+    reiniciar_imdtravel >/dev/null 2>&1
+    rm -rf "$TMP"
+}
+trap restaurar EXIT
 
-# A obrigação deve sobreviver ao reinício do orquestrador.
-docker compose restart imdtravel >/dev/null
-docker compose start fidelity >/dev/null
+subir_limpo() {
+    docker compose up -d --no-deps --no-build --force-recreate --wait \
+        airlineshub exchange fidelity >"$TMP/up.log" 2>&1 \
+        || { cat "$TMP/up.log" >&2; exit 1; }
+    reiniciar_imdtravel || exit 1
+}
 
-for _ in $(seq 1 40); do
-    docker compose exec -T fidelity curl -fsS \
-        "http://localhost:8080/points?user=$USER_ID" > "$TMP/points.json" 2>/dev/null || true
-    COUNT="$(jq --arg cid "bonus:$TX" \
-        '[.entries[]? | select(.cid == $cid)] | length' "$TMP/points.json" 2>/dev/null || echo 0)"
-    [ "$COUNT" = 1 ] && break
-    sleep 1
-done
+comprar() {
+    local resultado
+    resultado="$(curl -sS -o "$TMP/$NOME.json" -w '%{http_code} %{time_total}' \
+        --max-time 5 -X POST "$IMDTRAVEL/buyTicket" \
+        -H 'Content-Type: application/json' -H "X-Correlation-Id: $EXEC-$NOME" \
+        -d "{\"flight\":\"$VOO\",\"day\":\"$DIA\",\"user\":\"$EXEC-$NOME\"}")" \
+        || { echo "curl falhou em $NOME" >&2; exit 1; }
+    read -r STATUS TEMPO <<< "$resultado"
+    MS="$(LC_ALL=C awk -v t="$TEMPO" 'BEGIN { printf "%.0f", t * 1000 }')"
+    TX="$(jq -r '.transactionId // empty' "$TMP/$NOME.json")"
+    BONUS="$(jq -r '.bonus // empty' "$TMP/$NOME.json")"
+    USER_ID="$EXEC-$NOME"
+    printf '  %-12s HTTP %s em %sms  %s\n' "$NOME" "$STATUS" "$MS" \
+        "$(jq -c '{transactionId, bonus, degradations}' "$TMP/$NOME.json" 2>/dev/null)"
+    confere 'compra confirmada em menos de 5s com bonus-deferred' \
+        "$([ "$STATUS" = 201 ] && [ "$MS" -lt 5000 ] && [ -n "$TX" ] && \
+            jq -e '.degraded == true and .degradations == ["bonus-deferred"]' \
+                "$TMP/$NOME.json" >/dev/null && echo 1 || echo 0)" \
+        "HTTP $STATUS, ${MS}ms"
+    [ "$STATUS" = 201 ] && [ -n "$TX" ] \
+        || { echo 'sem venda confirmada para verificar o outbox' >&2; exit 1; }
+}
 
-[ "$COUNT" = 1 ] || { echo 'bônus não foi creditado após recuperação' >&2; exit 1; }
-jq -e --arg cid "bonus:$TX" --argjson bonus "$BONUS" \
-    '[.entries[] | select(.cid == $cid and .bonus == $bonus)] | length == 1' \
-    "$TMP/points.json" >/dev/null
+# O Node do container já inclui node:sqlite; não exige sqlite3 no host.
+outbox() {
+    docker compose exec -T -e TEST_TX="$TX" imdtravel node -e '
+      const { DatabaseSync } = require("node:sqlite");
+      const db = new DatabaseSync("/data/outbox.sqlite");
+      const row = db.prepare(`SELECT transaction_id, original_cid, bonus_cid,
+        user, bonus, state, attempts, delivered_at FROM bonus_outbox
+        WHERE transaction_id = ?`).get(process.env.TEST_TX);
+      console.log(JSON.stringify(row ?? null));
+      db.close();
+    ' 2>/dev/null
+}
 
-# Outra rodada do worker não pode duplicar o crédito.
-sleep "${OUTBOX_POLL_WAIT_S:-6}"
-docker compose exec -T fidelity curl -fsS \
-    "http://localhost:8080/points?user=$USER_ID" > "$TMP/points.json"
-jq -e --arg cid "bonus:$TX" \
-    '[.entries[] | select(.cid == $cid)] | length == 1' "$TMP/points.json" >/dev/null
+confere_outbox() {
+    local estado="$1" linha
+    linha="$(outbox)"
+    printf '  SQLite: %s\n' "$linha"
+    confere "obrigação $estado para a venda e o usuário corretos" \
+        "$(jq -e --arg tx "$TX" --arg cid "$EXEC-$NOME" --arg u "$USER_ID" \
+            --argjson b "$BONUS" --arg s "$estado" \
+            '.transaction_id == $tx and .original_cid == $cid and
+             .bonus_cid == ("bonus:" + $tx) and .user == $u and
+             .bonus == $b and .state == $s' <<< "$linha" >/dev/null 2>&1 \
+            && echo 1 || echo 0)" "$linha"
+}
 
-echo "P5 ok: venda $TX, bônus $BONUS creditado uma vez após recuperação"
+ler_pontos() {
+    docker compose exec -T imdtravel curl -fsS --max-time 2 \
+        "http://fidelity:8080/points?user=$USER_ID" \
+        > "$TMP/points.json" 2>/dev/null
+}
+
+esperar_credito() {
+    local count=0
+    for _ in $(seq 1 45); do
+        if ler_pontos; then
+            count="$(jq --arg cid "bonus:$TX" --argjson b "$BONUS" \
+                '[.entries[]? | select(.cid == $cid and .bonus == $b)] | length' \
+                "$TMP/points.json" 2>/dev/null)"
+            [ "$count" = 1 ] && break
+        fi
+        sleep 1
+    done
+    confere 'crédito correto apareceu em GET /points após recuperação' \
+        "$([ "$count" = 1 ] && echo 1 || echo 0)" "$count entradas"
+    [ "$count" = 1 ] || return 1
+    confere_outbox delivered
+    sleep 6 # mais uma rodada do worker (OUTBOX_POLL_MS padrão: 5000)
+    ler_pontos || { echo 'GET /points falhou após recuperação' >&2; return 1; }
+    count="$(jq --arg cid "bonus:$TX" \
+        '[.entries[]? | select(.cid == $cid)] | length' "$TMP/points.json")"
+    confere 'crédito continuou único após outra rodada do worker' \
+        "$([ "$count" = 1 ] && echo 1 || echo 0)" "$count entradas"
+}
+
+echo '== Fidelity parado antes do POST /bonus: pending =='
+subir_limpo
+NOME=parado
+docker compose stop fidelity >/dev/null || exit 1
+comprar
+confere_outbox pending
+reiniciar_imdtravel || exit 1
+confere_outbox pending
+docker compose start fidelity >/dev/null || exit 1
+esperar_credito || exit 1
+
+echo '== Crash durante o POST /bonus: uncertain e conciliação =='
+subir_limpo
+NOME=crash
+env FAULT_BONUS_P=1 FAULT_BONUS_TTL_SEC=10 docker compose up -d --no-deps \
+    --no-build --force-recreate --wait fidelity >"$TMP/up.log" 2>&1 \
+    || { cat "$TMP/up.log" >&2; exit 1; }
+reiniciar_imdtravel || exit 1 # limpa o DNS após recriar o Fidelity
+comprar
+confere_outbox uncertain
+reiniciar_imdtravel || exit 1
+confere_outbox uncertain
+# Sem desligar p=1, cada reenvio dispara outro crash; a recuperação exige
+# recriar apenas o Fidelity sem a falha e renovar o DNS no IMDTravel.
+docker compose up -d --no-deps --no-build --wait fidelity >"$TMP/up.log" 2>&1 \
+    || { cat "$TMP/up.log" >&2; exit 1; }
+reiniciar_imdtravel || exit 1
+esperar_credito || exit 1
+
+printf '\nP5: %d verificações passaram; %d falharam.\n' "$PASSOU" "$FALHOU"
+[ "$FALHOU" -eq 0 ]

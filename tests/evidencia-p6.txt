@@ -1,0 +1,26 @@
+== Tempo no AirlinesHub, com preço aquecido ==
+  aquecer-preco HTTP 201 em 1000ms  {"valueUSD":469.5,"rate":5.5143,"rateAsOf":"2026-12-02T03:00:00.128220558Z","degradations":[]}
+  tempo-1      HTTP 201 em 1517ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  ok compra 1 confirmada em menos de 5s, com o preço válido
+  tempo-2      HTTP 201 em 1510ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  ok compra 2 confirmada em menos de 5s, com o preço válido
+  tempo-3      HTTP 201 em 1456ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  ok compra 3 confirmada em menos de 5s, com o preço válido
+  tempo-4      HTTP 201 em 1429ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  ok compra 4 confirmada em menos de 5s, com o preço válido
+  tempo-5      HTTP 201 em 835ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  ok compra 5 confirmada em menos de 5s, com o preço válido
+  ok ao menos uma compra usou price-from-cache
+== Resposta inválida do Exchange, com taxa aquecida ==
+  aquecer-taxa HTTP 201 em 1049ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":[]}
+  resposta-1   HTTP 201 em 497ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":["rate-from-cache"]}
+  ok compra 1 confirmada com taxa válida e rateAsOf original
+  resposta-2   HTTP 201 em 756ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":["rate-from-cache"]}
+  ok compra 2 confirmada com taxa válida e rateAsOf original
+  resposta-3   HTTP 201 em 580ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":["rate-from-cache"]}
+  ok compra 3 confirmada com taxa válida e rateAsOf original
+  taxa-vencida HTTP 503 em 12ms  {"dependency":"convert","reason":"invalid-response"}
+  ok taxa vencida: 503 do convert
+  ok taxa vencida: nenhum POST /sell
+
+P6: 11 verificações passaram; 0 falharam.

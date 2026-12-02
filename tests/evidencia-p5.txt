@@ -1,0 +1,24 @@
+== Fidelity parado antes do POST /bonus: pending ==
+  parado       HTTP 201 em 985ms  {"transactionId":"6666baac-dd36-4f1b-a423-f5ee3935259d","bonus":469,"degradations":["bonus-deferred"]}
+  ok compra confirmada em menos de 5s com bonus-deferred
+  SQLite: {"transaction_id":"6666baac-dd36-4f1b-a423-f5ee3935259d","original_cid":"p5-1796179015-119066-parado","bonus_cid":"bonus:6666baac-dd36-4f1b-a423-f5ee3935259d","user":"p5-1796179015-119066-parado","bonus":469,"state":"pending","attempts":1,"delivered_at":null}
+  ok obrigação pending para a venda e o usuário corretos
+  SQLite: {"transaction_id":"6666baac-dd36-4f1b-a423-f5ee3935259d","original_cid":"p5-1796179015-119066-parado","bonus_cid":"bonus:6666baac-dd36-4f1b-a423-f5ee3935259d","user":"p5-1796179015-119066-parado","bonus":469,"state":"pending","attempts":2,"delivered_at":null}
+  ok obrigação pending para a venda e o usuário corretos
+  ok crédito correto apareceu em GET /points após recuperação
+  SQLite: {"transaction_id":"6666baac-dd36-4f1b-a423-f5ee3935259d","original_cid":"p5-1796179015-119066-parado","bonus_cid":"bonus:6666baac-dd36-4f1b-a423-f5ee3935259d","user":"p5-1796179015-119066-parado","bonus":469,"state":"delivered","attempts":3,"delivered_at":1796179050701}
+  ok obrigação delivered para a venda e o usuário corretos
+  ok crédito continuou único após outra rodada do worker
+== Crash durante o POST /bonus: uncertain e conciliação ==
+  crash        HTTP 201 em 519ms  {"transactionId":"cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","bonus":469,"degradations":["bonus-deferred"]}
+  ok compra confirmada em menos de 5s com bonus-deferred
+  SQLite: {"transaction_id":"cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","original_cid":"p5-1796179015-119066-crash","bonus_cid":"bonus:cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","user":"p5-1796179015-119066-crash","bonus":469,"state":"uncertain","attempts":1,"delivered_at":null}
+  ok obrigação uncertain para a venda e o usuário corretos
+  SQLite: {"transaction_id":"cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","original_cid":"p5-1796179015-119066-crash","bonus_cid":"bonus:cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","user":"p5-1796179015-119066-crash","bonus":469,"state":"uncertain","attempts":1,"delivered_at":null}
+  ok obrigação uncertain para a venda e o usuário corretos
+  ok crédito correto apareceu em GET /points após recuperação
+  SQLite: {"transaction_id":"cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","original_cid":"p5-1796179015-119066-crash","bonus_cid":"bonus:cb88ef4f-e4c7-4a60-a88c-1b1dca4dc497","user":"p5-1796179015-119066-crash","bonus":469,"state":"delivered","attempts":2,"delivered_at":1796179114265}
+  ok obrigação delivered para a venda e o usuário corretos
+  ok crédito continuou único após outra rodada do worker
+
+P5: 12 verificações passaram; 0 falharam.
