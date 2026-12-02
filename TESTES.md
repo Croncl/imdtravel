@@ -56,14 +56,15 @@ em `reason`.
    curl -s localhost:8080/sales | jq '.[] | select(.correlationId=="meu-teste-1")'
    ```
 
-5. **Pontos** (Fidelity): o bônus foi creditado, e a entrada traz o mesmo
-   `X-Correlation-Id`, prova de que ele foi propagado até a quarta chamada:
+5. **Pontos** (Fidelity): o bônus foi creditado, e a entrada traz
+   `cid: "bonus:<transactionId>"`, identificador único do crédito usado na conciliação:
    ```
    docker compose exec fidelity curl -s "localhost:8080/points?user=ana"
    ```
 
 6. **Os logs** dos quatro serviços: cada linha é um objeto JSON com `ts`, `svc`, `cid`,
-   `event` e `ms`. Filtrando pelo cid, aparecem as cinco requisições da compra, cada uma
+   `event` e `ms`. O CID original correlaciona a compra; o crédito no Fidelity usa
+   `bonus:<transactionId>`. Filtrando por esses identificadores, aparecem as requisições, cada uma
    com `requisicao.recebida` e `resposta.enviada` (esta com o `status` e a duração em `ms`):
    ```
    docker compose logs --no-log-prefix | grep meu-teste-1 | jq -c '{svc,event,ms,path,status}'
@@ -107,10 +108,9 @@ curl -s -w ' [%{http_code}] %{time_total}s\n' -H 'Content-Type: application/json
      -d '{"flight":"IMD200","day":"2026-12-01","user":"bia"}' localhost:8080/buyTicket
 docker compose start fidelity
 ```
-Esperado: **500** — e o assento de IMD200/2026-12-01 foi consumido mesmo assim, sem linha
-nova em `/sales`. A resposta **pode levar de segundos a mais de dois minutos**: na Parte 1
-o IMDTravel não tem timeout nas chamadas de saída. Isso não é defeito; é o que o roteiro de
-observação mede.
+Esperado na versão atual: **201** com `degradations: ["bonus-deferred"]`. A venda entra
+em `/sales` e o crédito fica no outbox; após a volta do Fidelity, o worker o envia.
+Na tag `BASELINE`, esse cenário devolvia 500 e podia demorar mais de dois minutos.
 
 ---
 
@@ -124,7 +124,7 @@ Na raiz do repositório, com o sistema no ar:
 
 ```
 ./testes.sh                  # testa o sistema que já está no ar
-./testes.sh --com-falhas     # inclui o teste com o Fidelity parado (pode levar minutos)
+./testes.sh --com-falhas     # inclui a recuperação do bônus com o Fidelity parado
 ./testes.sh --reiniciar      # derruba tudo, APAGA o volume e sobe do zero antes de testar
 ./testes.sh --help           # mostra as opções
 ```
@@ -142,12 +142,12 @@ Roda no bash do macOS, do Linux e do WSL no Windows.
 | Seção | Verificações |
 |---|---|
 | **1. `/health`** | Os quatro serviços respondem `status: ok` com `uptimeS`. |
-| **2. Uma compra** | 201; os 9 campos presentes; `valueBRL = valueUSD × rate`; bônus = parte inteira do preço; taxa entre 5,00 e 6,00; `X-Correlation-Id` devolvido; estoque −1; exatamente uma linha nova em `/sales`, com cid, `transactionId`, par, usuário, valores e instante; bônus creditado no Fidelity com o mesmo cid. |
+| **2. Uma compra** | 201; campos da compra presentes; `valueBRL = valueUSD × rate`; bônus = parte inteira do preço; taxa entre 5,00 e 6,00; `X-Correlation-Id` devolvido; estoque −1; exatamente uma linha nova em `/sales`; bônus creditado no Fidelity com `cid: bonus:<transactionId>`. |
 | **3. cid gerado** | Sem `X-Correlation-Id` no pedido, o IMDTravel gera um, devolve no cabeçalho e o grava em `/sales`. |
 | **4. Determinismo** | O mesmo par tem sempre o mesmo preço, e a compra usou esse preço; duas leituras com o mesmo `asOf` têm a mesma taxa. |
 | **5. Pedidos inválidos** | Voo inexistente e dia fora do catálogo → 404; campo faltando, usuário vazio e JSON malformado → 400; nenhum deles mexe no estoque nem em `/sales`. |
 | **6. Esgotamento** | 25 compras simultâneas para 20 assentos → exatamente 20 × 201 e 5 × 409, estoque 0, 20 linhas novas; mais uma compra → 409 `sold-out`, sem bônus. |
-| **7. Falha** (só com `--com-falhas`) | Com o Fidelity parado, a compra devolve 500, **o assento é consumido** e não entra linha em `/sales`. O script mostra quanto tempo a compra levou e religa o Fidelity no fim. |
+| **7. Falha** (só com `--com-falhas`) | Com o Fidelity parado, a compra devolve 201 com `bonus-deferred`; o assento é consumido e a venda aparece em `/sales`. Após a recuperação, o bônus é creditado uma vez. |
 
 ### Como ler o resultado
 
@@ -210,6 +210,6 @@ antes de testar e diz qual projeto está no ar e onde ele foi subido.
 | `falta o comando: jq` | Instale o `jq` (veja [o que instalar](EXECUCAO.md#1-o-que-instalar)). |
 | No Windows: `bad interpreter` ou `$'\r': command not found` | O arquivo ficou com fim de linha CRLF: `sed -i 's/\r$//' testes.sh`. |
 | `nenhum par com assento livre — rode com --reiniciar` | O catálogo inteiro foi vendido: `./testes.sh --reiniciar`. |
-| A seção 7 parece travada | É esperado: com o Fidelity parado, a compra pode levar mais de dois minutos para dar 500 (não há timeout na Parte 1). O script espera até 10 minutos. |
+| A seção 7 demora | O script espera a recuperação do Fidelity e o processamento periódico do outbox (até 30 s). |
 
 ---

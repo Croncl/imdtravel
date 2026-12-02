@@ -9,6 +9,8 @@ import { SalesService } from './sales/sales.service.js';
 import { AirlinesHubService } from './clients/airlineshub.service.js';
 import { ExchangeService } from './clients/exchange.service.js';
 import { FidelityService } from './clients/fidelity.service.js';
+import { OutboxService } from './outbox/outbox.service.js';
+import { OutboxStore } from './outbox/outbox.store.js';
 
 @Module({
   controllers: [HealthController, TicketsController, SalesController],
@@ -19,6 +21,8 @@ import { FidelityService } from './clients/fidelity.service.js';
     AirlinesHubService,
     ExchangeService,
     FidelityService,
+    OutboxStore,
+    OutboxService,
   ],
 })
 export class AppModule implements NestModule {

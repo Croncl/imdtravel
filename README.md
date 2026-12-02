@@ -15,6 +15,7 @@ Sistema de venda de passagens aéreas. Parte 1: versão BASELINE (tag `BASELINE`
   - `sales/` — `GET /sales` (registro local em `/data/sales.jsonl`, volume `sales-data`)
   - `health/` — `GET /health` (verifica se o diretório de vendas é gravável)
   - `clients/` — chamadas ao AirlinesHub, Exchange e Fidelity
+  - `outbox/` — créditos de bônus duráveis em SQLite e worker de reenvio/conciliação
   - `utils/` — client HTTP com axios (timeout com cancelamento, sem retry), circuit breaker e validação dos valores recebidos
   - `common/` — log JSON por linha (`ts, svc, cid, event, ms`) e middleware de `X-Correlation-Id`
 - **AirlinesHub, Exchange, Fidelity**: imagens prontas `gibeonufrn/imdtravel-*:baseline`.
@@ -56,7 +57,7 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 | **P2** — Nenhum valor inválido | Hanmer: **Complete Parameter Checking** (taxa tem de ser número finito em [`RATE_MIN`, `RATE_MAX`]; preço número finito > 0) + **Error Containment Barrier** (o client rejeita; o orquestrador barra de novo antes do `/sell`, de `/sales` e da resposta). Taxa inválida conta como erro no Circuit Breaker | [`utils/validate.ts`](imd-travel/src/utils/validate.ts), [`clients/exchange.service.ts`](imd-travel/src/clients/exchange.service.ts), `getFlight` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts), barreira em [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) A1–A2 → [`tests/evidencia-p2-p4.txt`](tests/evidencia-p2-p4.txt); [`validate.spec.ts`](imd-travel/src/utils/validate.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
 | **P3** — ≤ 1 assento por compra | Hanmer: **Limit Retries** com limite **zero** para o `POST /sell`, que não é idempotente (semântica *at-most-once*): uma única chamada, nenhum retry no client, no breaker ou no orquestrador, e nenhuma "nova tentativa para descobrir". Circuito aberto não envia nada | `sell` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts) e [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) B1–B2 (`/sell` por `cid` no log do AirlinesHub ≤ 1; assentos consumidos = `/sell` recebidos); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
 | **P4** — Resposta honesta | Hanmer: **Fault Correlation** (pelo sintoma — recusa, timeout, conexão cortada — decide se o `/sell` pode ter chegado ao AirlinesHub: campo `sent` do `DependencyError`) + **Marked Data** (a resposta leva `degraded`/`degradations`) | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts) (`sent`), [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts), [`tickets/tickets.controller.ts`](imd-travel/src/tickets/tickets.controller.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) C1–C3 e B1; [`http-client.spec.ts`](imd-travel/src/utils/http-client.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P5** — Fidelity não essencial | *a fazer (Tiago)* | | |
+| **P5** — Fidelity não essencial | **Outbox persistente** em SQLite no volume de dados; reenvio periódico dos pedidos que certamente não chegaram e **conciliação** por identificador único em `GET /points` para resultados incertos | [`outbox/`](imd-travel/src/outbox/), [`clients/fidelity.service.ts`](imd-travel/src/clients/fidelity.service.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`outbox.service.spec.ts`](imd-travel/src/outbox/outbox.service.spec.ts), [`tests/teste-p5.sh`](tests/teste-p5.sh) |
 | **P6** — Compra sob Tempo e Resposta | *a fazer (Matheus)* | | |
 | **P7** — Falha rápida e volta sozinha | **Circuit Breaker** (opossum), um por endpoint: `flight`, `convert`, `sell`, `bonus` (Nygard, *Release It!*). Hanmer: *Leaky Bucket Counter* (conta erros numa janela para separar falha persistente de transitória) | [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), `clients/*.service.ts` | [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) parte B → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt) |
 
@@ -104,7 +105,7 @@ Com isso, o resultado do `/sell` vira o status da compra:
 | **404 / 409** | Voo ou dia inexistente / esgotado | — |
 
 - Compra **200**: `transactionId: null`, `bonus: null`, sem chamada ao `/bonus` (não se sabe se é devido) e **fora de `/sales`**, que só guarda venda confirmada. Fica o evento `sell.unconfirmed` no log (cid, voo, dia, usuário, motivo), para auditoria.
-- Falha do `/bonus` depois da venda confirmada não derruba a compra: **201** com `bonus-deferred` e evento `bonus.failed`. A fila de reenvio do bônus é o P5.
+- Falha do `/bonus` depois da venda confirmada não derruba a compra: **201** com `bonus-deferred`; a obrigação já está gravada no outbox.
 - Toda resposta de compra traz os campos da Parte 1 mais `degraded` (boolean) e `degradations` (lista).
 
 **Valores de `degradations`:**
@@ -113,6 +114,14 @@ Com isso, o resultado do `/sell` vira o status da compra:
 |---|---|
 | `sell-unconfirmed` | O `/sell` foi enviado e não respondeu: o assento pode ou não ter sido vendido |
 | `bonus-deferred` | Venda confirmada, mas o bônus não foi creditado nesta requisição |
+
+### Outbox e conciliação do bônus (P5)
+
+- Cada venda confirmada gera uma obrigação durável em `/data/outbox.sqlite` **antes** do primeiro `POST /bonus`. O banco compartilha o volume `sales-data` com o registro de vendas. O worker busca pendências a cada `OUTBOX_POLL_MS` e retoma automaticamente após reinício do IMDTravel.
+- O identificador do crédito enviado como `X-Correlation-Id` ao Fidelity é `bonus:<transactionId>`, único por venda. O CID original da compra continua na resposta, em `/sales` e nos logs; fica também no outbox. Essa distinção impede que duas compras com o mesmo CID fornecido pelo cliente sejam confundidas em `/points`.
+- Se o POST falhar **antes do envio** (conexão recusada, circuito aberto ou prazo já esgotado), o crédito volta a `pending` e é reenviado depois. Se o POST **pode ter chegado**, fica `uncertain`: o worker consulta `GET /points?user=` e marca `delivered` quando encontra o CID com o valor esperado.
+- Se o GET confirmar que o Fidelity ficou inacessível e, depois da recuperação, não encontrar o crédito, o worker volta a `pending` e reenvia o POST. Para não prender uma pendência quando o worker perder a janela de crash, um GET bem-sucedido sem entrada também libera o reenvio após `2 × OUTBOX_RETRY_MS` desde a criação do crédito. Falhas do GET, inclusive circuito aberto, não são tratadas como ausência de crédito. Bancos criados pela versão anterior migram os créditos `uncertain` para essa política na primeira abertura.
+- Essa regra assume o risco autorizado para o modelo de Crash: após a recuperação, o pedido anterior terminou e `/points` mostra todos os créditos existentes. Para falhas arbitrárias, o contrato atual do Fidelity não garante exatamente uma aplicação sem idempotência por chave no próprio serviço.
 
 ## Parâmetros
 
@@ -125,6 +134,11 @@ Todos configuráveis por variável de ambiente, com o padrão declarado no [`doc
 | `CONVERT_TIMEOUT_MS` | 1000 | Idem para o `/convert`. |
 | `SELL_TIMEOUT_MS` | 2000 | O `/sell` normal leva 300–900 ms (`SELL_MAX_MS`): mais do dobro de margem, para uma venda lenta mas normal não ser tratada como falha. |
 | `BONUS_TIMEOUT_MS` | 1000 | O Crash recusa a conexão na hora; o limite cobre o Fidelity pausado (aceita a conexão e não responde). |
+| `POINTS_TIMEOUT_MS` | 1000 | Limita cada consulta de conciliação, fora do caminho crítico da compra. |
+| `OUTBOX_DB_PATH` | `/data/outbox.sqlite` | Mantém as obrigações no volume persistente. |
+| `OUTBOX_POLL_MS` | 5000 | Intervalo entre buscas por créditos pendentes. |
+| `OUTBOX_RETRY_MS` | 5000 | Intervalo mínimo até nova tentativa ou consulta de conciliação. |
+| `OUTBOX_BATCH_SIZE` | 25 | Limita o trabalho de cada rodada do worker. |
 | `HTTP_TIMEOUT_MS` | 3500 | Limite padrão para uma chamada que não declare o seu. |
 | `CB_VOLUME_THRESHOLD` | 5 | Mínimo de chamadas antes de julgar a dependência. Com 10 (valor inicial), o breaker **nunca abria**: 10 timeouts de 1 s em sequência não cabiam na janela padrão de 10 s do opossum. |
 | `CB_ERROR_THRESHOLD_PCT` | 50 | Metade das chamadas com erro indica falha persistente, não um erro isolado. |
@@ -141,5 +155,6 @@ docker compose up -d --build --wait
 ./testes.sh                     # regressão da Parte 1, sem falhas (40/40)
 ./tests/teste-p1-p7.sh          # P1 e P7 com as falhas ligadas; desliga tudo no fim
 ./tests/teste-p2-p4.sh          # P2, P3 e P4 com as falhas ligadas; desliga tudo no fim
+./tests/teste-p5.sh             # P5: crédito persistido durante crash e enviado após recuperação
 (cd imd-travel && pnpm test)    # testes unitários (vitest)
 ```

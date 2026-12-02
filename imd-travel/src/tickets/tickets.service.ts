@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { AirlinesHubService, SellResult } from '../clients/airlineshub.service.js';
+import {
+  AirlinesHubService,
+  SellResult,
+} from '../clients/airlineshub.service.js';
 import { ExchangeService } from '../clients/exchange.service.js';
-import { FidelityService } from '../clients/fidelity.service.js';
+import { OutboxService } from '../outbox/outbox.service.js';
 import { SalesService } from '../sales/sales.service.js';
 import { log } from '../common/log.js';
 import { DependencyError } from '../utils/http-client.js';
@@ -40,18 +43,28 @@ export class TicketsService {
   constructor(
     private readonly airlinesHub: AirlinesHubService,
     private readonly exchange: ExchangeService,
-    private readonly fidelity: FidelityService,
+    private readonly outbox: OutboxService,
     private readonly sales: SalesService,
   ) {}
 
-  async buy(flight: string, day: string, user: string, cid: string): Promise<BuyResult> {
+  async buy(
+    flight: string,
+    day: string,
+    user: string,
+    cid: string,
+  ): Promise<BuyResult> {
     const start = Date.now();
     // Cada chamada só pode usar o que resta deste prazo.
     const deadline = start + BUY_DEADLINE_MS;
     const degradations: Degradation[] = [];
 
     // 1. Consulta voo e preço (preço já validado no client)
-    const flightData = await this.airlinesHub.getFlight(flight, day, cid, deadline);
+    const flightData = await this.airlinesHub.getFlight(
+      flight,
+      day,
+      cid,
+      deadline,
+    );
 
     // 2. Consulta taxa de câmbio (taxa já validada no client — P2). Vem antes do
     //    /sell: uma taxa rejeitada nunca custa um assento.
@@ -61,7 +74,11 @@ export class TicketsService {
     const valueBRL = Math.round(valueUSD * rateData.rate * 100) / 100;
     // P2 — barreira de contenção: última linha de defesa antes do /sell, de
     // /sales e da resposta. Não deve disparar (os clients já validam).
-    if (!isValidRate(rateData.rate) || !Number.isFinite(valueBRL) || valueBRL <= 0) {
+    if (
+      !isValidRate(rateData.rate) ||
+      !Number.isFinite(valueBRL) ||
+      valueBRL <= 0
+    ) {
       throw new DependencyError(
         'convert',
         'invalid-response',
@@ -93,7 +110,10 @@ export class TicketsService {
 
     const bonus = Math.floor(valueUSD);
     // Campos da Parte 1 + degraded/degradations (P4, seção 5 da spec).
-    const body = (transactionId: string | null, bonusValue: number | null): BuyBody => ({
+    const body = (
+      transactionId: string | null,
+      bonusValue: number | null,
+    ): BuyBody => ({
       transactionId,
       flight,
       day,
@@ -114,17 +134,17 @@ export class TicketsService {
       return { confirmed: false, body: body(null, null) };
     }
 
-    // 4. Credita bônus de fidelidade. A venda já está confirmada: uma falha do
-    //    Fidelity não pode mais virar erro da compra (P4; a fila de reenvio é P5).
-    try {
-      await this.fidelity.bonus(user, bonus, cid, deadline);
-    } catch (err) {
+    // 4. Persiste a obrigação antes de tentar o bônus. O worker retoma os
+    //    créditos pendentes após falha do Fidelity ou reinício do IMDTravel.
+    const bonusDelivered = await this.outbox.enqueueAndTry(
+      sellData.transactionId,
+      cid,
+      user,
+      bonus,
+      deadline,
+    );
+    if (!bonusDelivered) {
       degradations.push('bonus-deferred');
-      log('bonus.failed', cid, Date.now() - start, {
-        user,
-        bonus,
-        detail: (err as Error).message,
-      });
     }
 
     // Registra a venda localmente: só venda confirmada e com valores válidos.
