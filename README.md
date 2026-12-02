@@ -20,7 +20,7 @@ Sistema de venda de passagens aéreas. Parte 1: versão BASELINE (tag `BASELINE`
   - `outbox/` — créditos de bônus duráveis em SQLite e worker de reenvio/conciliação
   - `utils/` — client HTTP com axios (timeout com cancelamento, sem retry), circuit breaker e validação dos valores recebidos
   - `common/` — log JSON por linha (`ts, svc, cid, event, ms`) e middleware de `X-Correlation-Id`
-- **AirlinesHub, Exchange, Fidelity**: imagens prontas `gibeonufrn/imdtravel-*:baseline`.
+- **AirlinesHub, Exchange, Fidelity**: imagens prontas `gibeonufrn/imdtravel-*:parte2` nesta etapa; a tag `baseline` é usada na Parte 1.
 
 A versão da tag BASELINE foi escrita como se tudo sempre funcionasse: nenhum try/catch, validação, fallback, cache ou retry. As estratégias da Parte 2 estão descritas abaixo.
 
@@ -46,7 +46,7 @@ Taxa de câmbio inicial 5,50, variação de até ±0,3% a cada 10 s, entre 5,00 
 
 ## Testes realizados
 
-- Funcional: `./testes.sh --com-falhas` — saída em [`tests/testes-com-falhas.txt`](tests/testes-com-falhas.txt), logs em [`tests/docker-compose-logs.txt`](tests/docker-compose-logs.txt).
+- Funcional: `./testes.sh --com-falhas` — saída registrada em [`tests/evidencia-testes-com-falhas.txt`](tests/evidencia-testes-com-falhas.txt).
 
 ---
 
@@ -62,8 +62,8 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 | **P2** — Nenhum valor inválido        | Hanmer: **Complete Parameter Checking** (taxa tem de ser número finito em [`RATE_MIN`, `RATE_MAX`]; preço número finito > 0) + **Error Containment Barrier** (o client rejeita; o orquestrador barra de novo antes do `/sell`, de `/sales` e da resposta). Taxa inválida conta como erro no Circuit Breaker | [`utils/validate.ts`](imd-travel/src/utils/validate.ts), [`clients/exchange.service.ts`](imd-travel/src/clients/exchange.service.ts), `getFlight` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts), barreira em [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) resposta e resposta 50% → [`tests/evidencia-p2-p4.txt`](tests/evidencia-p2-p4.txt); [`validate.spec.ts`](imd-travel/src/utils/validate.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts)                                        |
 | **P3** — ≤ 1 assento por compra       | Hanmer: **Limit Retries** com limite **zero** para o `POST /sell`, que não é idempotente (semântica _at-most-once_): uma única chamada, nenhum retry no client, no breaker ou no orquestrador, e nenhuma "nova tentativa para descobrir". Circuito aberto não envia nada                                    | `sell` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts) e [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts)                                                                                                                                                       | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) omissao e 4 falhas juntas (`/sell` por `cid` no log do AirlinesHub ≤ 1; assentos consumidos = `/sell` recebidos); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts)                                                                       |
 | **P4** — Resposta honesta             | Hanmer: **Fault Correlation** (pelo sintoma — recusa, timeout, conexão cortada — decide se o `/sell` pode ter chegado ao AirlinesHub: campo `sent` do `DependencyError`) + **Marked Data** (a resposta leva `degraded`/`degradations`; a venda incerta é gravada em `/sales` com `confirmed: false`)        | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts) (`sent`), [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts), [`tickets/tickets.controller.ts`](imd-travel/src/tickets/tickets.controller.ts)                     | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) normal, omissao, crash; [`cenario.sh`](cenario.sh) → [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt); [`http-client.spec.ts`](imd-travel/src/utils/http-client.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P5** — Fidelity não essencial       | _a fazer (Tiago)_                                                                                                                                                                                                                                                                                           |                                                                                                                                                                                                                                                                                                                               |                                                                                                                                                                                                                                                                                                                    |
-| **P6** — Compra sob Tempo e Resposta  | _a fazer (Matheus)_                                                                                                                                                                                                                                                                                         |                                                                                                                                                                                                                                                                                                                               |                                                                                                                                                                                                                                                                                                                    |
+| **P5** — Fidelity não essencial       | Hanmer: **Queue for Resources** (obrigações aguardam no outbox SQLite; o worker processa lotes quando o Fidelity volta) + **Deferrable Work** (a compra termina sem esperar o bônus) + **Acknowledgement** (crédito incerto é conferido por `GET /points` antes de reenviar o `POST /bonus`). A fila ainda não tem limite global de tamanho. | [`outbox/outbox.service.ts`](imd-travel/src/outbox/outbox.service.ts), [`outbox/outbox.store.ts`](imd-travel/src/outbox/outbox.store.ts) | [`tests/teste-p5.sh`](tests/teste-p5.sh) cobre `pending`, `uncertain`, reinício e crédito único. |
+| **P6** — Compra sob Tempo e Resposta  | Hanmer: **Expansive Automatic Controls** (caminho alternativo pelo cache quando `/flight` ou `/convert` falha: último preço válido do mesmo voo e dia ou última taxa válida) + **Marked Data** (a resposta marca o uso do dado em cache com `degraded` e `degradations`). O dado só é usado dentro da idade máxima declarada; sem dado recente, 503 antes do `/sell`. | [`tickets/quote-cache.service.ts`](imd-travel/src/tickets/quote-cache.service.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p6.sh`](tests/teste-p6.sh); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
 | **P7** — Falha rápida e volta sozinha | **Circuit Breaker** (opossum), um por endpoint: `flight`, `convert`, `sell`, `bonus` (Nygard, _Release It!_). Hanmer: _Leaky Bucket Counter_ (conta erros numa janela para separar falha persistente de transitória)                                                                                        | [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), `clients/*.service.ts`                                                                                                                                                                                                                                 | [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) parte B → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt)                                                                                                                                                                                                  |
 
 ## Estratégias
@@ -72,7 +72,7 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 
 - Cada chamada a uma dependência tem um limite próprio. Ao estourar, o `AbortController` **cancela o pedido HTTP** (a conexão é fechada, não fica pendurada na dependência).
 - O limite por chamada sozinho não garante P1: as 4 chamadas são sequenciais. Por isso a compra tem um **prazo total** (`BUY_DEADLINE_MS`), e cada chamada usa no máximo `min(limite próprio, tempo que resta do prazo)`.
-- Falha técnica de dependência (timeout, conexão recusada, 5xx, circuito aberto) responde **503** com `{ error, dependency, reason }`; `reason` é `timeout`, `unavailable`, `circuit-open` ou `invalid-response` (P2). 404 e 409 continuam sendo respostas de negócio. Exceção: falha no `/sell` depois de enviado, ou no `/bonus`, não vira 503 (ver P4).
+- Falha técnica de dependência (timeout, conexão recusada, 5xx, circuito aberto) responde **503** com `{ error, dependency, reason }`; `reason` é `timeout`, `unavailable`, `circuit-open` ou `invalid-response` (P2). 404 e 409 continuam sendo respostas de negócio. Falhas no `/flight` ou `/convert` podem usar dados recentes do cache (P6); falhas no `/sell` depois do envio ou no `/bonus` seguem P4 e P5.
 
 ### Circuit Breaker (P7)
 
@@ -85,7 +85,7 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 ### Validação dos valores recebidos (P2)
 
 - O Exchange, sob a falha Resposta, devolve 200 com `rate` zero, negativo, absurdo ou não numérico. A BASELINE gravava essas vendas (`valueBRL` nulo, zero, negativo ou na casa dos bilhões).
-- O client do Exchange aceita a taxa só se for `number`, finita e dentro de [`RATE_MIN`, `RATE_MAX`]. Fora disso: evento `rate.rejected` e `DependencyError` com `reason: "invalid-response"`, que responde **503**.
+- O client do Exchange aceita a taxa só se for `number`, finita e dentro de [`RATE_MIN`, `RATE_MAX`]. Fora disso: evento `rate.rejected` e `DependencyError` com `reason: "invalid-response"`. Sem taxa recente em cache, responde **503**; com taxa válida e recente, a compra pode continuar marcada com `rate-from-cache` (P6).
 - A validação fica **dentro** do Circuit Breaker: corrupção persistente abre o circuito do `convert` como um timeout abriria (P7).
 - O `/convert` vem antes do `/sell`: uma taxa rejeitada nunca custa um assento.
 - O preço do `/flight` passa pela mesma checagem (número finito > 0), e o orquestrador confere de novo `rate` e `valueBRL` antes do `/sell`, de `/sales` e da resposta.
@@ -109,14 +109,14 @@ Com isso, o resultado do `/sell` vira o status da compra:
 
 | Status        | Quando                                                                            | `degradations`                                                     |
 | ------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **201**       | Venda confirmada pelo AirlinesHub                                                 | `[]` ou `["bonus-deferred"]`                                       |
-| **200**       | `/sell` enviado sem resposta (`sent: true`): não se sabe se o assento foi vendido | `["sell-unconfirmed"]` (+ `"bonus-deferred"` se o Fidelity falhar) |
+| **201**       | Venda confirmada pelo AirlinesHub                                                 | `[]` ou combinação de `price-from-cache`, `rate-from-cache`, `bonus-deferred` |
+| **200**       | `/sell` enviado sem resposta (`sent: true`): não se sabe se o assento foi vendido | `sell-unconfirmed`, possivelmente com outras degradações                      |
 | **503**       | Falha antes do `/sell`, ou `/sell` não enviado (`sent: false`): nada foi vendido  | — (corpo `{ error, dependency, reason }`)                          |
 | **404 / 409** | Voo ou dia inexistente / esgotado                                                 | —                                                                  |
 
-- Compra **200**: `transactionId: null`, mas a venda é **tida como feita**: o bônus é creditado e a venda entra em `/sales` **marcada** com `confirmed: false` e `transactionId: null`. Motivo: pelo [modelo de falhas](FALHAS.md), a Omissão sempre vende o assento; descartar o registro deixaria assento vendido sem venda nem bônus — exatamente a divergência que o `cenario.sh` acusa. Com a marca, o balanço fecha (omissão: 5/5/5) e quem lê `/sales` distingue venda confirmada de incerta. Fica também o evento `sell.unconfirmed` no log (cid, voo, dia, usuário, motivo).
+- Compra **200**: `transactionId: null`, mas a venda é **tida como feita**: o bônus é creditado e a venda entra em `/sales` **marcada** com `confirmed: false` e `transactionId: null`. Motivo: pelo [modelo de falhas](docs/parte2-especificacao.md#31-o-modelo-de-falhas), a Omissão sempre vende o assento; descartar o registro deixaria assento vendido sem venda nem bônus — exatamente a divergência que o `cenario.sh` acusa. Com a marca, o balanço fecha (omissão: 5/5/5) e quem lê `/sales` distingue venda confirmada de incerta. Fica também o evento `sell.unconfirmed` no log (cid, voo, dia, usuário, motivo).
 - Toda linha de `/sales` traz `confirmed` (`true` quando o AirlinesHub respondeu 201).
-- Falha do `/bonus` depois da venda confirmada não derruba a compra: **201** com `bonus-deferred` e evento `bonus.failed`. A fila de reenvio do bônus é o P5.
+- Falha do `/bonus` depois da venda confirmada não derruba a compra: **201** com `bonus-deferred` e evento `bonus.deferred`. A fila de reenvio do bônus é o P5.
 - Toda resposta de compra traz os campos da Parte 1 mais `degraded` (boolean) e `degradations` (lista).
 
 **Valores de `degradations`:**
@@ -125,11 +125,17 @@ Com isso, o resultado do `/sell` vira o status da compra:
 | ------------------ | ---------------------------------------------------------------------------------------------------- |
 | `sell-unconfirmed` | O `/sell` foi enviado e não respondeu: a venda é registrada como não confirmada (`confirmed: false`) |
 | `bonus-deferred`   | Venda confirmada, mas o bônus não foi creditado nesta requisição                                     |
+| `price-from-cache` | O `/flight` falhou; o preço válido do mesmo voo e dia veio do cache                                  |
+| `rate-from-cache`  | O `/convert` falhou ou trouxe taxa inválida; a última taxa válida veio do cache                      |
+
+### Preço e taxa sob falhas (P6)
+
+O IMDTravel guarda em memória somente respostas válidas: o preço por `(flight, day)` por até 1 hora e a última taxa por até 60 segundos. A idade é contada desde a leitura válida; usar o cache não renova esse prazo. Se `/flight` ou `/convert` falhar, inclusive por circuito aberto, a compra usa o dado ainda recente e marca a degradação. A taxa preserva seu `rateAsOf`. Um 404 de voo continua 404; sem dado recente, a compra responde 503 antes de `/sell`. O cache começa vazio após reinício do IMDTravel, então é preciso obter uma resposta válida antes de uma falha contínua.
 
 ### Outbox e conciliação do bônus (P5)
 
-- Cada venda confirmada gera uma obrigação durável em `/data/outbox.sqlite` **antes** do primeiro `POST /bonus`. O banco compartilha o volume `sales-data` com o registro de vendas. O worker busca pendências a cada `OUTBOX_POLL_MS` e retoma automaticamente após reinício do IMDTravel.
-- O identificador do crédito enviado como `X-Correlation-Id` ao Fidelity é `bonus:<transactionId>`, único por venda. O CID original da compra continua na resposta, em `/sales` e nos logs; fica também no outbox. Essa distinção impede que duas compras com o mesmo CID fornecido pelo cliente sejam confundidas em `/points`.
+- Cada venda confirmada ou tida como feita após uma resposta incerta do `/sell` gera uma obrigação durável em `/data/outbox.sqlite` **antes** do primeiro `POST /bonus`. O banco compartilha o volume `sales-data` com o registro de vendas. O worker busca pendências a cada `OUTBOX_POLL_MS` e retoma automaticamente após reinício do IMDTravel.
+- O identificador do crédito enviado como `X-Correlation-Id` ao Fidelity é `bonus:<transactionId>` nas vendas confirmadas. Quando o `/sell` não responde, o outbox cria um ID local `unconfirmed:<uuid>` para o crédito, sem inventar um `transactionId` para a resposta ou `/sales`. O CID original da compra continua na resposta, em `/sales` e nos logs; fica também no outbox. Essa distinção impede que duas compras com o mesmo CID fornecido pelo cliente sejam confundidas em `/points`.
 - Se o POST falhar **antes do envio** (conexão recusada, circuito aberto ou prazo já esgotado), o crédito volta a `pending` e é reenviado depois. Se o POST **pode ter chegado**, fica `uncertain`: o worker consulta `GET /points?user=` e marca `delivered` quando encontra o CID com o valor esperado.
 - Se o GET confirmar que o Fidelity ficou inacessível e, depois da recuperação, não encontrar o crédito, o worker volta a `pending` e reenvia o POST. Para não prender uma pendência quando o worker perder a janela de crash, um GET bem-sucedido sem entrada também libera o reenvio após `2 × OUTBOX_RETRY_MS` desde a criação do crédito. Falhas do GET, inclusive circuito aberto, não são tratadas como ausência de crédito. Bancos criados pela versão anterior migram os créditos `uncertain` para essa política na primeira abertura.
 - Essa regra assume o risco autorizado para o modelo de Crash: após a recuperação, o pedido anterior terminou e `/points` mostra todos os créditos existentes. Para falhas arbitrárias, o contrato atual do Fidelity não garante exatamente uma aplicação sem idempotência por chave no próprio serviço.
@@ -143,6 +149,8 @@ Todos configuráveis por variável de ambiente, com o padrão declarado no [`doc
 | `BUY_DEADLINE_MS`        | 4500                  | P1 exige ≤ 5000 ms; 500 ms de folga para o processamento local e a gravação em `/sales`.                                                                                             |
 | `FLIGHT_TIMEOUT_MS`      | 1000                  | O `/flight` sadio responde em poucos ms; 1 s é folga larga e deixa prazo para as chamadas seguintes.                                                                                 |
 | `CONVERT_TIMEOUT_MS`     | 1000                  | Idem para o `/convert`.                                                                                                                                                              |
+| `PRICE_CACHE_MAX_AGE_MS` | 3600000               | Preço de `(flight, day)` é determinístico; limita por quanto tempo a última leitura válida pode ser usada.                                                                          |
+| `RATE_CACHE_MAX_AGE_MS`  | 60000                 | Limita a idade da última taxa válida usada quando o Exchange falha.                                                                                                                  |
 | `SELL_TIMEOUT_MS`        | 2000                  | O `/sell` normal leva 300–900 ms (`SELL_MAX_MS`): mais do dobro de margem, para uma venda lenta mas normal não ser tratada como falha.                                               |
 | `BONUS_TIMEOUT_MS`       | 1000                  | O Crash recusa a conexão na hora; o limite cobre o Fidelity pausado (aceita a conexão e não responde).                                                                               |
 | `POINTS_TIMEOUT_MS`      | 1000                  | Limita cada consulta de conciliação, fora do caminho crítico da compra.                                                                                                              |
@@ -167,11 +175,15 @@ docker compose up -d --build --wait
 ./testes.sh                     # regressão da Parte 1, sem falhas (40/40)
 ./tests/teste-p1-p7.sh          # P1 e P7 com as falhas ligadas; desliga tudo no fim
 ./tests/teste-p2-p4.sh          # P2, P3 e P4 nas condições do cenario.sh; desliga tudo no fim
+./tests/teste-p5.sh             # P5: outbox SQLite, reinício, reenvio e crédito único
+./tests/teste-p6.sh             # P6 com cache aquecido, falhas de Tempo e Resposta e taxa vencida
 (cd imd-travel && pnpm test)    # testes unitários (vitest)
 ./cenario.sh normal             # e tempo | omissao | resposta | crash — script de referência
 ```
 
-O [`cenario.sh`](cenario.sh) é o script de referência do professor ([Testes com falhas](TESTES-FALHAS.md)). Resultado atual em [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt):
+Execute os scripts separadamente: eles recriam serviços e reiniciam o IMDTravel. [`tests/teste-p5.sh`](tests/teste-p5.sh) verifica os estados `pending` e `uncertain` no SQLite, reinicia o IMDTravel, aguarda a recuperação do Fidelity e confirma um único crédito em `/points`. [`tests/teste-p6.sh`](tests/teste-p6.sh) aquece o cache antes de injetar as falhas, verifica as compras degradadas e comprova que a taxa vencida impede o `/sell`; durante esse teste, a idade máxima da taxa é reduzida temporariamente para 30 s e restaurada no fim.
+
+O [`cenario.sh`](cenario.sh) é o script de referência que injeta as falhas descritas na [especificação da Parte 2](docs/parte2-especificacao.md#31-o-modelo-de-falhas). A tabela abaixo registra uma execução em [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt), não uma garantia de status fixo para toda execução:
 
 | Cenário         | BASELINE (assentos/vendas/bônus) | FAULT-TOLERANT                     | Balanço                 |
 | --------------- | -------------------------------- | ---------------------------------- | ----------------------- |
@@ -180,3 +192,8 @@ O [`cenario.sh`](cenario.sh) é o script de referência do professor ([Testes co
 | omissao (1, 5)  | 5 × 500 — **5/0/0**              | 5 × 200 `sell-unconfirmed` — 5/5/5 | ✓                       |
 | resposta (1, 0) | 201 com valor errado             | 5 × 503 `invalid-response` — 0/0/0 | ✓                       |
 | crash (1, 10)   | 5 × 500 — **5/0/0**              | 5 × 201 `bonus-deferred` — 5/5/0   | ⚠ bônus: reenvio é o P5 |
+
+**Limites do `cenario.sh` para P5 e P6:**
+
+- **P5 (`crash`)**: o balanço lê `/points` logo após o Fidelity voltar, antes de aguardar a conciliação e o reenvio assíncronos do outbox. Por isso, `5/5/0` nessa leitura não prova perda definitiva dos bônus. Com `p=1`, novas tentativas também podem disparar outra janela de crash enquanto a falha estiver ligada. Use `./tests/teste-p5.sh` para verificar a persistência, a recuperação e o crédito único após desligar a falha.
+- **P6 (`tempo` e `resposta`)**: o script reinicia o IMDTravel e liga a falha antes das compras; o cache em memória começa vazio. Com `p=1`, pode não haver uma leitura válida para usar durante a falha, então respostas 503 são esperadas. Use `./tests/teste-p6.sh` para aquecer preço e taxa com os serviços saudáveis, ligar cada falha sem reiniciar o IMDTravel e verificar o limite de idade dos dados.
