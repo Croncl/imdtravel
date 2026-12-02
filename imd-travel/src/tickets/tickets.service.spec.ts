@@ -6,6 +6,7 @@ import type { AirlinesHubService } from '../clients/airlineshub.service.js';
 import type { ExchangeService } from '../clients/exchange.service.js';
 import type { OutboxService } from '../outbox/outbox.service.js';
 import type { SalesService } from '../sales/sales.service.js';
+import { QuoteCacheService } from './quote-cache.service.js';
 
 // O log escreve no stdout; nos testes, silencia.
 vi.mock('../common/log.js', () => ({ log: vi.fn() }));
@@ -27,9 +28,11 @@ function setup() {
   const exchange = { convert: vi.fn().mockResolvedValue(RATE) };
   const outbox = { enqueueAndTry: vi.fn().mockResolvedValue(true) };
   const sales = { save: vi.fn() };
+  const quoteCache = new QuoteCacheService();
   const service = new TicketsService(
     airlinesHub as unknown as AirlinesHubService,
     exchange as unknown as ExchangeService,
+    quoteCache,
     outbox as unknown as OutboxService,
     sales as unknown as SalesService,
   );
@@ -63,6 +66,114 @@ describe('TicketsService', () => {
       350,
       expect.any(Number),
     );
+  });
+
+  describe('P6 — preço e taxa com idade controlada', () => {
+    it('usa preço válido do mesmo voo e dia quando /flight excede o prazo', async () => {
+      await buy(t.service);
+      t.airlinesHub.getFlight.mockRejectedValue(
+        new DependencyError('flight', 'timeout', 'flight lento'),
+      );
+      const result = await buy(t.service);
+      expect(result.body).toMatchObject({
+        valueUSD: 350.5,
+        degraded: true,
+        degradations: ['price-from-cache'],
+      });
+      expect(t.airlinesHub.sell).toHaveBeenCalledTimes(2);
+    });
+
+    it('usa a última taxa válida quando /convert devolve resposta inválida', async () => {
+      await buy(t.service);
+      t.exchange.convert.mockRejectedValue(
+        new DependencyError('convert', 'invalid-response', 'rate=0'),
+      );
+      const result = await buy(t.service);
+      expect(result.body).toMatchObject({
+        rate: 5.5,
+        rateAsOf: RATE.asOf,
+        valueBRL: 1927.75,
+        degraded: true,
+        degradations: ['rate-from-cache'],
+      });
+      expect(t.airlinesHub.sell).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejeita taxa vencida antes de /sell', async () => {
+      await buy(t.service);
+      const base = Date.now();
+      const now = vi.spyOn(Date, 'now').mockReturnValue(base + 60_001);
+      try {
+        t.exchange.convert.mockRejectedValue(
+          new DependencyError('convert', 'invalid-response', 'rate=0'),
+        );
+        await expect(buy(t.service)).rejects.toMatchObject({
+          dependency: 'convert',
+          reason: 'invalid-response',
+        });
+        expect(t.airlinesHub.sell).toHaveBeenCalledOnce();
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('rejeita preço vencido antes de /sell', async () => {
+      await buy(t.service);
+      const base = Date.now();
+      const now = vi.spyOn(Date, 'now').mockReturnValue(base + 3_600_001);
+      try {
+        t.airlinesHub.getFlight.mockRejectedValue(
+          new DependencyError('flight', 'timeout', 'flight lento'),
+        );
+        await expect(buy(t.service)).rejects.toMatchObject({
+          dependency: 'flight',
+          reason: 'timeout',
+        });
+        expect(t.airlinesHub.sell).toHaveBeenCalledOnce();
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('não usa preço em cache de outro voo', async () => {
+      await buy(t.service);
+      t.airlinesHub.getFlight.mockRejectedValue(
+        new DependencyError('flight', 'timeout', 'flight lento'),
+      );
+      await expect(
+        t.service.buy('IMD200', FLIGHT.day, 'ana', 'cid-2'),
+      ).rejects.toMatchObject({
+        dependency: 'flight',
+      });
+      expect(t.airlinesHub.sell).toHaveBeenCalledOnce();
+    });
+
+    it('não troca um 404 real de /flight pelo preço em cache', async () => {
+      await buy(t.service);
+      t.airlinesHub.getFlight.mockRejectedValue(
+        new HttpException({ error: 'not-found' }, 404),
+      );
+      await expect(buy(t.service)).rejects.toMatchObject({ status: 404 });
+      expect(t.airlinesHub.sell).toHaveBeenCalledOnce();
+    });
+
+    it('substitui a taxa em cache quando o Exchange volta a responder corretamente', async () => {
+      await buy(t.service);
+      t.exchange.convert.mockResolvedValue({
+        rate: 5.7,
+        asOf: '2026-12-01T00:00:00Z',
+      });
+      await buy(t.service);
+      t.exchange.convert.mockRejectedValue(
+        new DependencyError('convert', 'invalid-response', 'rate=0'),
+      );
+      const result = await buy(t.service);
+      expect(result.body).toMatchObject({
+        rate: 5.7,
+        rateAsOf: '2026-12-01T00:00:00Z',
+        degradations: ['rate-from-cache'],
+      });
+    });
   });
 
   describe('P2 — nenhum valor inválido', () => {
@@ -102,8 +213,33 @@ describe('TicketsService', () => {
         degradations: ['sell-unconfirmed'],
       });
       expect(t.airlinesHub.sell).toHaveBeenCalledOnce();
-      expect(t.outbox.enqueueAndTry).not.toHaveBeenCalled();
-      expect(t.sales.save).not.toHaveBeenCalled();
+      expect(t.outbox.enqueueAndTry).toHaveBeenCalledWith(
+        expect.stringMatching(/^unconfirmed:[0-9a-f-]{36}$/),
+        'cid-1',
+        'ana',
+        350,
+        expect.any(Number),
+      );
+      expect(t.sales.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transactionId: null,
+          confirmed: false,
+          correlationId: 'cid-1',
+        }),
+      );
+    });
+
+    it('duas vendas incertas com o mesmo CID geram obrigações distintas', async () => {
+      t.airlinesHub.sell.mockRejectedValue(
+        new DependencyError('sell', 'timeout', 'sem resposta', true),
+      );
+      await buy(t.service);
+      await buy(t.service);
+      expect(t.airlinesHub.sell).toHaveBeenCalledTimes(2);
+      expect(t.outbox.enqueueAndTry).toHaveBeenCalledTimes(2);
+      const firstId = t.outbox.enqueueAndTry.mock.calls[0][0] as string;
+      const secondId = t.outbox.enqueueAndTry.mock.calls[1][0] as string;
+      expect(firstId).not.toBe(secondId);
     });
 
     it('socket hang up (sent=true) também é incerto', async () => {

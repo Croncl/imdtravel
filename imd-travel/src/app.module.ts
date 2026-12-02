@@ -4,6 +4,7 @@ import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { TicketsController } from './tickets/tickets.controller.js';
 import { TicketsService } from './tickets/tickets.service.js';
+import { QuoteCacheService } from './tickets/quote-cache.service.js';
 import { SalesController } from './sales/sales.controller.js';
 import { SalesService } from './sales/sales.service.js';
 import { AirlinesHubService } from './clients/airlineshub.service.js';
@@ -17,6 +18,7 @@ import { OutboxStore } from './outbox/outbox.store.js';
   providers: [
     HealthService,
     TicketsService,
+    QuoteCacheService,
     SalesService,
     AirlinesHubService,
     ExchangeService,

@@ -1,20 +1,24 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import {
   AirlinesHubService,
   SellResult,
 } from '../clients/airlineshub.service.js';
 import { ExchangeService } from '../clients/exchange.service.js';
 import { OutboxService } from '../outbox/outbox.service.js';
+import { QuoteCacheService } from './quote-cache.service.js';
 import { SalesService } from '../sales/sales.service.js';
 import { log } from '../common/log.js';
 import { DependencyError } from '../utils/http-client.js';
-import { isValidRate } from '../utils/validate.js';
+import { isValidPrice, isValidRate } from '../utils/validate.js';
 
 // Prazo total da compra (P1 exige ≤ 5000ms); a folga cobre o processamento local.
 const BUY_DEADLINE_MS = Number(process.env.BUY_DEADLINE_MS ?? 4500);
 
 // Valores possíveis de `degradations` na resposta (P4, seção 5 da spec).
 export type Degradation =
+  | 'price-from-cache'
+  | 'rate-from-cache'
   | 'sell-unconfirmed' // /sell enviado sem resposta: não se sabe se o assento foi vendido
   | 'bonus-deferred'; // venda confirmada, mas o bônus não foi creditado agora
 
@@ -43,6 +47,7 @@ export class TicketsService {
   constructor(
     private readonly airlinesHub: AirlinesHubService,
     private readonly exchange: ExchangeService,
+    private readonly quoteCache: QuoteCacheService,
     private readonly outbox: OutboxService,
     private readonly sales: SalesService,
   ) {}
@@ -58,19 +63,55 @@ export class TicketsService {
     const deadline = start + BUY_DEADLINE_MS;
     const degradations: Degradation[] = [];
 
-    // 1. Consulta voo e preço (preço já validado no client)
-    const flightData = await this.airlinesHub.getFlight(
-      flight,
-      day,
-      cid,
-      deadline,
-    );
+    // 1. Consulta voo e preço. Só um preço válido alimenta o cache.
+    let valueUSD: number;
+    try {
+      const flightData = await this.airlinesHub.getFlight(
+        flight,
+        day,
+        cid,
+        deadline,
+      );
+      if (!isValidPrice(flightData.priceUSD)) {
+        throw new DependencyError(
+          'flight',
+          'invalid-response',
+          'flight: preço inválido',
+        );
+      }
+      valueUSD = flightData.priceUSD;
+      this.quoteCache.savePrice(flight, day, valueUSD);
+    } catch (err) {
+      if (!(err instanceof DependencyError)) throw err;
+      const cached = this.quoteCache.getPrice(flight, day);
+      if (!cached) throw err;
+      valueUSD = cached.value;
+      degradations.push('price-from-cache');
+      log('price.from_cache', cid, Date.now() - start, { ageMs: cached.ageMs });
+    }
 
-    // 2. Consulta taxa de câmbio (taxa já validada no client — P2). Vem antes do
-    //    /sell: uma taxa rejeitada nunca custa um assento.
-    const rateData = await this.exchange.convert(cid, deadline);
+    // 2. A taxa inválida conta como falha no client/breaker. O último valor
+    // válido só pode ser usado dentro da idade máxima declarada.
+    let rateData: { rate: number; asOf: string };
+    try {
+      rateData = await this.exchange.convert(cid, deadline);
+      if (!isValidRate(rateData.rate)) {
+        throw new DependencyError(
+          'convert',
+          'invalid-response',
+          'convert: taxa inválida',
+        );
+      }
+      this.quoteCache.saveRate(rateData.rate, rateData.asOf);
+    } catch (err) {
+      if (!(err instanceof DependencyError)) throw err;
+      const cached = this.quoteCache.getRate();
+      if (!cached) throw err;
+      rateData = cached.value;
+      degradations.push('rate-from-cache');
+      log('rate.from_cache', cid, Date.now() - start, { ageMs: cached.ageMs });
+    }
 
-    const valueUSD = flightData.priceUSD;
     const valueBRL = Math.round(valueUSD * rateData.rate * 100) / 100;
     // P2 — barreira de contenção: última linha de defesa antes do /sell, de
     // /sales e da resposta. Não deve disparar (os clients já validam).
@@ -134,11 +175,14 @@ export class TicketsService {
     // assentos × vendas × bônus fecha (cenario.sh).
     const confirmed = sellData !== null;
     const transactionId = sellData?.transactionId ?? null;
+    // Sem resposta do /sell não há transactionId, mas cada tentativa enviada
+    // precisa de uma obrigação própria e persistente para o bônus.
+    const creditId = transactionId ?? `unconfirmed:${randomUUID()}`;
 
     // 4. Persiste a obrigação antes de tentar o bônus. O worker retoma os
     //    créditos pendentes após falha do Fidelity ou reinício do IMDTravel.
     const bonusDelivered = await this.outbox.enqueueAndTry(
-      sellData.transactionId,
+      creditId,
       cid,
       user,
       bonus,
