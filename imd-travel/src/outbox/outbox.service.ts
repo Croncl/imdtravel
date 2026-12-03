@@ -76,12 +76,22 @@ export class OutboxService implements OnModuleInit, OnModuleDestroy {
         try {
           const points = await this.fidelity.points(
             current.user,
-            current.bonusCid,
+            current.originalCid,
           );
-          const entry = points.entries.find(
-            (item) => item.cid === current.bonusCid,
+          // O crédito leva o cid original da compra, que o cliente pode repetir.
+          // Entradas com esse cid e valor, além das já atribuídas a outros
+          // créditos confirmados, pertencem a este.
+          const seen = points.entries.filter(
+            (item) =>
+              item.cid === current.originalCid && item.bonus === current.bonus,
+          ).length;
+          const known = this.store.countDelivered(
+            current.user,
+            current.originalCid,
+            current.bonus,
+            current.transactionId,
           );
-          if (entry?.bonus === current.bonus) {
+          if (seen > known) {
             this.store.markDelivered(current.transactionId);
             log('bonus.reconciled', current.originalCid, 0, {
               transactionId: current.transactionId,
@@ -91,9 +101,8 @@ export class OutboxService implements OnModuleInit, OnModuleDestroy {
           // A janela de crash pode terminar entre duas sondagens. Após uma
           // espera adicional, um GET bem-sucedido sem entrada libera o reenvio.
           if (
-            !entry &&
-            (current.downSeen ||
-              Date.now() - current.createdAt >= UNCERTAIN_GRACE_MS)
+            current.downSeen ||
+            Date.now() - current.createdAt >= UNCERTAIN_GRACE_MS
           ) {
             this.store.markPending(
               current.transactionId,
@@ -105,9 +114,7 @@ export class OutboxService implements OnModuleInit, OnModuleDestroy {
             });
             return false;
           }
-          const detail = entry
-            ? 'crédito encontrado com valor diferente'
-            : 'crédito ainda não encontrado';
+          const detail = 'crédito ainda não encontrado';
           this.store.markUncertain(
             current.transactionId,
             Date.now() + RETRY_MS,
@@ -147,7 +154,7 @@ export class OutboxService implements OnModuleInit, OnModuleDestroy {
         await this.fidelity.bonus(
           current.user,
           current.bonus,
-          current.bonusCid,
+          current.originalCid,
           deadline,
         );
         this.store.markDelivered(current.transactionId);

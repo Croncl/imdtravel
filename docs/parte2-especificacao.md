@@ -18,8 +18,8 @@
 | Documento | Conteúdo |
 |---|---|
 | Esta especificação | O que o IMDTravel precisa garantir sob falha, as restrições e a entrega. |
-| [Injeção de falhas](../FALHAS.md) | O modelo de falhas das dependências: os tipos, o que cada um faz, como ligar e como ver no log. |
-| [Testes com falhas](../TESTES-FALHAS.md) | O script `cenario.sh`, que liga cada falha e mede o estrago. |
+| Injeção de falhas (documento do professor, não incluído neste repositório; o modelo está resumido na seção 3.1) | O modelo de falhas das dependências: os tipos, o que cada um faz, como ligar e como ver no log. |
+| Testes com falhas (documento do professor, não incluído; o script está em [`cenario.sh`](../cenario.sh)) | O script `cenario.sh`, que liga cada falha e mede o estrago. |
 
 > **Leitura de apoio.** *Patterns for Fault Tolerant Software* (HANMER, Wiley, 2007), capítulos 5, 6 e 7, vistos nas aulas 07, 08 e 09.
 
@@ -27,7 +27,7 @@
 
 Na Parte 1, o IMDTravel foi construído sob uma hipótese que nunca foi dita em voz alta: a de que toda dependência responde, responde a tempo e responde certo. Esta parte derruba essa hipótese e depois conserta o que ela deixou frágil, em dois passos.
 
-**Passo 1 · Ponto de partida: as dependências passam a falhar.** Os três serviços de dependência trazem um modelo de falhas ([Injeção de falhas](../FALHAS.md)), ligado por variáveis de ambiente na subida dos containers (seção 3). Com o IMDTravel da tag BASELINE, ainda sem nenhuma proteção, a equipe liga cada falha e mede o estrago — com o `cenario.sh` ([Testes com falhas](../TESTES-FALHAS.md)) ou com os próprios testes. Essas medições são a linha de comparação do passo 2 e fazem parte da entrega.
+**Passo 1 · Ponto de partida: as dependências passam a falhar.** Os três serviços de dependência trazem um modelo de falhas (documento *Injeção de falhas*, do professor; resumo na seção 3.1), ligado por variáveis de ambiente na subida dos containers (seção 3). Com o IMDTravel da tag BASELINE, ainda sem nenhuma proteção, a equipe liga cada falha e mede o estrago — com o `cenario.sh` (documento *Testes com falhas*, do professor; script em [`cenario.sh`](../cenario.sh)) ou com os próprios testes. Essas medições são a linha de comparação do passo 2 e fazem parte da entrega.
 
 **Passo 2 · A tolerância.** **A equipe implementa no IMDTravel as estratégias de tolerância a falhas que tornam o sistema resiliente a essas falhas.** As falhas continuam acontecendo nos outros serviços, do mesmo jeito e com a mesma configuração. O que muda é o IMDTravel.
 
@@ -83,7 +83,7 @@ cliente ──POST /buyTicket──▶ IMDTravel ──1. GET  /flight ──▶
 ```
 ## 3.1 O modelo de falhas
 
-As falhas são descritas em [Injeção de falhas](../FALHAS.md). Cada endpoint alvo tem um tipo fixo; só a probabilidade `p` e a duração `ttlSec` da janela de falha mudam, pelas variáveis `FAULT_<ENDPOINT>_P` e `FAULT_<ENDPOINT>_TTL_SEC`.
+As falhas são descritas no documento *Injeção de falhas*, do professor (não incluído neste repositório). Cada endpoint alvo tem um tipo fixo; só a probabilidade `p` e a duração `ttlSec` da janela de falha mudam, pelas variáveis `FAULT_<ENDPOINT>_P` e `FAULT_<ENDPOINT>_TTL_SEC`.
 
 | **Chamada**     | **Tipo**     | **O que o IMDTravel vê**                                                   |
 |-----------------|--------------|----------------------------------------------------------------------------|

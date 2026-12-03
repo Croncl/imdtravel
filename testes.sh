@@ -235,8 +235,8 @@ confere_jq "a linha de /sales tem transactionId, par, usuário, valores e instan
 pontos "$USUARIO" > "$TMP/p.json"
 BONUS="$(jq -r .bonus "$TMP/c1.json")"
 confere "Fidelity creditou o bônus ao usuário" "$(jq -r .totalPoints "$TMP/p.json")" "$BONUS"
-confere "a entrada no Fidelity identifica a transação da compra" \
-    "$(jq -r '.entries[0].cid' "$TMP/p.json")" "bonus:$TX"
+confere "a entrada no Fidelity tem o mesmo cid (propagado até a chamada 4)" \
+    "$(jq -r '.entries[0].cid' "$TMP/p.json")" "$CID"
 
 # ------------------------------------------------------------------ 3. cid gerado
 
@@ -331,11 +331,11 @@ if [ "$COM_FALHAS" = 1 ]; then
     confere "um assento foi consumido" "$(assentos "$VOO4" "$DIA4")" "$((ANTES_ASSENTOS - 1))"
     confere "a venda aparece em GET /sales" "$(total_vendas)" "$((ANTES_VENDAS + 1))"
     esperar_saudavel fidelity || echo "  aviso: o Fidelity não voltou a ficar saudável"
-    TX_F1="$(jq -r .transactionId "$TMP/f1.json")"
+    CID_F1="$(cid_da_resposta f1)"
     COUNT_F1=0
     for _ in $(seq 1 30); do
         pontos "$EXEC-o4" > "$TMP/p-f1.json" 2>/dev/null || true
-        COUNT_F1="$(jq --arg cid "bonus:$TX_F1" \
+        COUNT_F1="$(jq --arg cid "$CID_F1" \
             '[.entries[]? | select(.cid == $cid)] | length' "$TMP/p-f1.json" 2>/dev/null || echo 0)"
         [ "$COUNT_F1" = 1 ] && break
         sleep 1

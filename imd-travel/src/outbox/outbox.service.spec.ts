@@ -36,7 +36,7 @@ function setup(path = ':memory:') {
 }
 
 describe('OutboxService', () => {
-  it('persiste antes do POST, entrega e identifica o crédito pela transação', async () => {
+  it('persiste antes do POST, entrega e propaga o cid original da compra', async () => {
     const { store, fidelity, service } = setup();
     fidelity.bonus.mockImplementation(() => {
       expect(store.get('tx-1')?.state).toBe('uncertain');
@@ -55,7 +55,7 @@ describe('OutboxService', () => {
     expect(fidelity.bonus).toHaveBeenCalledWith(
       'ana',
       350,
-      'bonus:tx-1',
+      'cid-externo',
       expect.any(Number),
     );
   });
@@ -108,9 +108,7 @@ describe('OutboxService', () => {
     fidelity.points.mockResolvedValueOnce({
       user: 'ana',
       totalPoints: 350,
-      entries: [
-        { bonus: 350, cid: 'bonus:tx-3', ts: new Date().toISOString() },
-      ],
+      entries: [{ bonus: 350, cid: 'cid-3', ts: new Date().toISOString() }],
     });
     await service.flush();
     expect(store.get('tx-3')?.state).toBe('delivered');
@@ -179,7 +177,7 @@ describe('OutboxService', () => {
     }
   });
 
-  it('não confunde duas vendas com o mesmo CID de entrada', async () => {
+  it('mantém dois créditos distintos com o mesmo CID de entrada', async () => {
     const { store, fidelity, service } = setup();
     await service.enqueueAndTry(
       'tx-6',
@@ -195,12 +193,85 @@ describe('OutboxService', () => {
       350,
       Date.now() + 1000,
     );
-    expect(store.get('tx-6')?.bonusCid).toBe('bonus:tx-6');
-    expect(store.get('tx-7')?.bonusCid).toBe('bonus:tx-7');
+    expect(store.get('tx-6')?.state).toBe('delivered');
+    expect(store.get('tx-7')?.state).toBe('delivered');
     expect(fidelity.bonus.mock.calls.map((args) => args[2])).toEqual([
-      'bonus:tx-6',
-      'bonus:tx-7',
+      'cid-repetido',
+      'cid-repetido',
     ]);
+  });
+
+  it('concilia por contagem quando o CID se repete', async () => {
+    const { store, fidelity, service } = setup();
+    // tx-10 entregue; tx-11 incerto com o mesmo cid e valor.
+    await service.enqueueAndTry(
+      'tx-10',
+      'cid-r',
+      'ana',
+      350,
+      Date.now() + 1000,
+    );
+    fidelity.bonus.mockRejectedValueOnce(
+      new DependencyError('bonus', 'timeout', 'sem resposta', true),
+    );
+    await service.enqueueAndTry(
+      'tx-11',
+      'cid-r',
+      'ana',
+      350,
+      Date.now() + 1000,
+    );
+    expect(store.get('tx-11')?.state).toBe('uncertain');
+
+    // /points só tem a entrada de tx-10: tx-11 não chegou.
+    const entry = { bonus: 350, cid: 'cid-r', ts: new Date().toISOString() };
+    const now = vi
+      .spyOn(Date, 'now')
+      .mockReturnValue(store.get('tx-11')!.createdAt + 10_001);
+    try {
+      fidelity.points.mockResolvedValueOnce({
+        user: 'ana',
+        totalPoints: 350,
+        entries: [entry],
+      });
+      store.markUncertain('tx-11', Date.now() - 1, 'retry');
+      await service.flush();
+      expect(store.get('tx-11')?.state).toBe('pending');
+    } finally {
+      now.mockRestore();
+    }
+
+    // Com duas entradas, a segunda é de tx-11.
+    const fresh = setup();
+    await fresh.service.enqueueAndTry(
+      'tx-12',
+      'cid-s',
+      'ana',
+      350,
+      Date.now() + 1000,
+    );
+    fresh.fidelity.bonus.mockRejectedValueOnce(
+      new DependencyError('bonus', 'timeout', 'sem resposta', true),
+    );
+    await fresh.service.enqueueAndTry(
+      'tx-13',
+      'cid-s',
+      'ana',
+      350,
+      Date.now() + 1000,
+    );
+    fresh.fidelity.points.mockResolvedValueOnce({
+      user: 'ana',
+      totalPoints: 700,
+      entries: [
+        { ...entry, cid: 'cid-s' },
+        { ...entry, cid: 'cid-s' },
+      ],
+    });
+    fresh.store.markUncertain('tx-13', Date.now() - 1, 'retry');
+    await fresh.service.flush();
+    expect(fresh.store.get('tx-13')?.state).toBe('delivered');
+    expect(fresh.fidelity.bonus).toHaveBeenCalledTimes(2);
   });
 
   it('retoma uma pendência do mesmo arquivo SQLite após reinício', async () => {

@@ -71,6 +71,8 @@ export class OutboxStore implements OnModuleDestroy {
     bonus: number,
   ): BonusCredit {
     const now = Date.now();
+    // Chave interna e única do crédito. Não vai na rede: o POST /bonus leva o
+    // X-Correlation-Id original da compra (correlação da Parte 1).
     const bonusCid = `bonus:${transactionId}`;
     this.db
       .prepare(
@@ -115,6 +117,25 @@ export class OutboxStore implements OnModuleDestroy {
         ORDER BY next_attempt_at, created_at LIMIT ?`,
       )
       .all(now, limit) as unknown as BonusCredit[];
+  }
+
+  // Créditos já confirmados com o mesmo (usuário, cid, valor), exceto o informado.
+  // O cid pode ser fornecido pelo cliente e repetir entre compras: a conciliação
+  // compara quantas entradas o Fidelity tem com quantas já foram atribuídas.
+  countDelivered(
+    user: string,
+    originalCid: string,
+    bonus: number,
+    exceptTransactionId: string,
+  ): number {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM bonus_outbox
+        WHERE state = 'delivered' AND user = ? AND original_cid = ? AND bonus = ?
+          AND transaction_id != ?`,
+      )
+      .get(user, originalCid, bonus, exceptTransactionId) as { n: number };
+    return Number(row.n);
   }
 
   markSending(transactionId: string): void {

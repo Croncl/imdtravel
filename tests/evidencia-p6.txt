@@ -1,25 +1,25 @@
 == Tempo no AirlinesHub, com preço aquecido ==
-  aquecer-preco HTTP 201 em 1000ms  {"valueUSD":469.5,"rate":5.5143,"rateAsOf":"2026-12-02T03:00:00.128220558Z","degradations":[]}
-  tempo-1      HTTP 201 em 1517ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  aquecer-preco HTTP 201 em 902ms  {"valueUSD":469.5,"rate":5.5062,"rateAsOf":"2026-12-03T01:11:15.488876862Z","degradations":[]}
+  tempo-1      HTTP 201 em 1746ms  {"valueUSD":469.5,"rate":5.4976,"rateAsOf":"2026-12-03T01:11:25.488216886Z","degradations":["price-from-cache"]}
   ok compra 1 confirmada em menos de 5s, com o preço válido
-  tempo-2      HTTP 201 em 1510ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  tempo-2      HTTP 201 em 1567ms  {"valueUSD":469.5,"rate":5.4976,"rateAsOf":"2026-12-03T01:11:25.488216886Z","degradations":["price-from-cache"]}
   ok compra 2 confirmada em menos de 5s, com o preço válido
-  tempo-3      HTTP 201 em 1456ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  tempo-3      HTTP 201 em 1793ms  {"valueUSD":469.5,"rate":5.4927,"rateAsOf":"2026-12-03T01:11:35.488198102Z","degradations":["price-from-cache"]}
   ok compra 3 confirmada em menos de 5s, com o preço válido
-  tempo-4      HTTP 201 em 1429ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  tempo-4      HTTP 201 em 1823ms  {"valueUSD":469.5,"rate":5.4927,"rateAsOf":"2026-12-03T01:11:35.488198102Z","degradations":["price-from-cache"]}
   ok compra 4 confirmada em menos de 5s, com o preço válido
-  tempo-5      HTTP 201 em 835ms  {"valueUSD":469.5,"rate":5.5304,"rateAsOf":"2026-12-02T03:00:10.128121894Z","degradations":["price-from-cache"]}
+  tempo-5      HTTP 201 em 668ms  {"valueUSD":469.5,"rate":5.4927,"rateAsOf":"2026-12-03T01:11:35.488198102Z","degradations":["price-from-cache"]}
   ok compra 5 confirmada em menos de 5s, com o preço válido
   ok ao menos uma compra usou price-from-cache
 == Resposta inválida do Exchange, com taxa aquecida ==
-  aquecer-taxa HTTP 201 em 1049ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":[]}
-  resposta-1   HTTP 201 em 497ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":["rate-from-cache"]}
+  aquecer-taxa HTTP 201 em 543ms  {"valueUSD":469.5,"rate":5.4988,"rateAsOf":"2026-12-03T01:11:52.099495116Z","degradations":[]}
+  resposta-1   HTTP 201 em 580ms  {"valueUSD":469.5,"rate":5.4988,"rateAsOf":"2026-12-03T01:11:52.099495116Z","degradations":["rate-from-cache"]}
   ok compra 1 confirmada com taxa válida e rateAsOf original
-  resposta-2   HTTP 201 em 756ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":["rate-from-cache"]}
+  resposta-2   HTTP 201 em 799ms  {"valueUSD":469.5,"rate":5.4988,"rateAsOf":"2026-12-03T01:11:52.099495116Z","degradations":["rate-from-cache"]}
   ok compra 2 confirmada com taxa válida e rateAsOf original
-  resposta-3   HTTP 201 em 580ms  {"valueUSD":469.5,"rate":5.4891,"rateAsOf":"2026-12-02T03:00:41.725426999Z","degradations":["rate-from-cache"]}
+  resposta-3   HTTP 201 em 621ms  {"valueUSD":469.5,"rate":5.4988,"rateAsOf":"2026-12-03T01:11:52.099495116Z","degradations":["rate-from-cache"]}
   ok compra 3 confirmada com taxa válida e rateAsOf original
-  taxa-vencida HTTP 503 em 12ms  {"dependency":"convert","reason":"invalid-response"}
+  taxa-vencida HTTP 503 em 10ms  {"dependency":"convert","reason":"invalid-response"}
   ok taxa vencida: 503 do convert
   ok taxa vencida: nenhum POST /sell
 

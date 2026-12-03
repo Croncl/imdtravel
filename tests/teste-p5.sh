@@ -98,7 +98,7 @@ confere_outbox() {
         "$(jq -e --arg tx "$TX" --arg cid "$EXEC-$NOME" --arg u "$USER_ID" \
             --argjson b "$BONUS" --arg s "$estado" \
             '.transaction_id == $tx and .original_cid == $cid and
-             .bonus_cid == ("bonus:" + $tx) and .user == $u and
+             .user == $u and
              .bonus == $b and .state == $s' <<< "$linha" >/dev/null 2>&1 \
             && echo 1 || echo 0)" "$linha"
 }
@@ -113,7 +113,7 @@ esperar_credito() {
     local count=0
     for _ in $(seq 1 45); do
         if ler_pontos; then
-            count="$(jq --arg cid "bonus:$TX" --argjson b "$BONUS" \
+            count="$(jq --arg cid "$EXEC-$NOME" --argjson b "$BONUS" \
                 '[.entries[]? | select(.cid == $cid and .bonus == $b)] | length' \
                 "$TMP/points.json" 2>/dev/null)"
             [ "$count" = 1 ] && break
@@ -126,7 +126,7 @@ esperar_credito() {
     confere_outbox delivered
     sleep 6 # mais uma rodada do worker (OUTBOX_POLL_MS padrão: 5000)
     ler_pontos || { echo 'GET /points falhou após recuperação' >&2; return 1; }
-    count="$(jq --arg cid "bonus:$TX" \
+    count="$(jq --arg cid "$EXEC-$NOME" \
         '[.entries[]? | select(.cid == $cid)] | length' "$TMP/points.json")"
     confere 'crédito continuou único após outra rodada do worker' \
         "$([ "$count" = 1 ] && echo 1 || echo 0)" "$count entradas"
