@@ -59,15 +59,57 @@ Ponto de partida (BASELINE sob as 4 falhas injetadas): [`tests/evidencia-baselin
 
 ## Tabela de rastreabilidade
 
-| Falha tolerada | Estratégia adotada (padrão do catálogo) | Onde está no código | Teste que demonstra |
-| --- | --- | --- | --- |
-| **P1** — Prazo total ≤ 5000 ms | **Timeout** com cancelamento da chamada (AbortController) e prazo total da compra (_deadline_); limites por dependência. Hanmer: _Watchdog_ + _Realistic Threshold_ | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) (deadline), `clients/*.service.ts` (limites) | [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) partes A1–A3 → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt) |
-| **P2** — Nenhum valor inválido | Hanmer: **Complete Parameter Checking** (taxa tem de ser número finito em [`RATE_MIN`, `RATE_MAX`]; preço número finito > 0) + **Error Containment Barrier** (o client rejeita; o orquestrador barra de novo antes do `/sell`, de `/sales` e da resposta). Taxa inválida conta como erro no Circuit Breaker | [`utils/validate.ts`](imd-travel/src/utils/validate.ts), [`clients/exchange.service.ts`](imd-travel/src/clients/exchange.service.ts), `getFlight` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts), barreira em [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) resposta e resposta 50% → [`tests/evidencia-p2-p4.txt`](tests/evidencia-p2-p4.txt); [`validate.spec.ts`](imd-travel/src/utils/validate.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P3** — ≤ 1 assento por compra | Hanmer: **Limit Retries** com limite **zero** para o `POST /sell`, que não é idempotente (semântica _at-most-once_): uma única chamada, nenhum retry no client, no breaker ou no orquestrador, e nenhuma "nova tentativa para descobrir". Circuito aberto não envia nada | `sell` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts) e [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) omissao e 4 falhas juntas (`/sell` por `cid` no log do AirlinesHub ≤ 1; assentos consumidos = `/sell` recebidos); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P4** — Resposta honesta | Hanmer: **Fault Correlation** (pelo sintoma — recusa, timeout, conexão cortada — decide se o `/sell` pode ter chegado ao AirlinesHub: campo `sent` do `DependencyError`) + **Marked Data** (a resposta leva `degraded`/`degradations`; a venda incerta é gravada em `/sales` com `confirmed: false`) | [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts) (`sent`), [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts), [`tickets/tickets.controller.ts`](imd-travel/src/tickets/tickets.controller.ts) | [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) normal, omissao, crash; [`cenario.sh`](cenario.sh) → [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt); [`http-client.spec.ts`](imd-travel/src/utils/http-client.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P5** — Fidelity não essencial | Hanmer: **Queue for Resources** (obrigações aguardam no outbox SQLite; o worker processa lotes quando o Fidelity volta) + **Deferrable Work** (a compra termina sem esperar o bônus) + **Acknowledgement** (crédito incerto é conferido por `GET /points` antes de reenviar o `POST /bonus`). A fila ainda não tem limite global de tamanho. | [`outbox/outbox.service.ts`](imd-travel/src/outbox/outbox.service.ts), [`outbox/outbox.store.ts`](imd-travel/src/outbox/outbox.store.ts) | [`tests/teste-p5.sh`](tests/teste-p5.sh) cobre `pending`, `uncertain`, reinício e crédito único → [`tests/evidencia-p5.txt`](tests/evidencia-p5.txt); seção 7 do [`testes.sh`](testes.sh) → [`tests/evidencia-testes-fault-tolerant.txt`](tests/evidencia-testes-fault-tolerant.txt); [`outbox.service.spec.ts`](imd-travel/src/outbox/outbox.service.spec.ts) |
-| **P6** — Compra sob Tempo e Resposta | Hanmer: **Expansive Automatic Controls** (caminho alternativo pelo cache quando `/flight` ou `/convert` falha: último preço válido do mesmo voo e dia ou última taxa válida) + **Marked Data** (a resposta marca o uso do dado em cache com `degraded` e `degradations`). O dado só é usado dentro da idade máxima declarada; sem dado recente, 503 antes do `/sell`. | [`tickets/quote-cache.service.ts`](imd-travel/src/tickets/quote-cache.service.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) | [`tests/teste-p6.sh`](tests/teste-p6.sh) → [`tests/evidencia-p6.txt`](tests/evidencia-p6.txt); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts) |
-| **P7** — Falha rápida e volta sozinha | **Circuit Breaker** (opossum), um por endpoint: `flight`, `convert`, `sell`, `bonus` (Nygard, _Release It!_). Hanmer: _Leaky Bucket Counter_ (conta erros numa janela para separar falha persistente de transitória) | [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), `clients/*.service.ts` | [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) parte B → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt) |
+| Propriedade | Padrão (catálogo Hanmer) | Detalhe |
+| --- | --- | --- |
+| **P1** — Prazo total ≤ 5000 ms | Watchdog + Realistic Threshold | [→](#p1--prazo-total--5000-ms) |
+| **P2** — Nenhum valor inválido | Complete Parameter Checking + Error Containment Barrier | [→](#p2--nenhum-valor-inválido) |
+| **P3** — ≤ 1 assento por compra | Limit Retries (limite zero) | [→](#p3---1-assento-por-compra) |
+| **P4** — Resposta honesta | Fault Correlation + Marked Data | [→](#p4--resposta-honesta) |
+| **P5** — Fidelity não essencial | Queue for Resources + Deferrable Work + Acknowledgement | [→](#p5--fidelity-não-essencial) |
+| **P6** — Compra sob Tempo e Resposta | Expansive Automatic Controls + Marked Data | [→](#p6--compra-sob-tempo-e-resposta) |
+| **P7** — Falha rápida e volta sozinha | Circuit Breaker (Nygard) + Leaky Bucket Counter | [→](#p7--falha-rápida-e-volta-sozinha) |
+
+### P1 — Prazo total ≤ 5000 ms
+
+- **Estratégia:** **Timeout** com cancelamento da chamada (AbortController) e prazo total da compra (_deadline_); limites por dependência. Hanmer: _Watchdog_ + _Realistic Threshold_.
+- **Código:** [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts) (deadline), `clients/*.service.ts` (limites).
+- **Teste:** [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) partes A1–A3 → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt).
+
+### P2 — Nenhum valor inválido
+
+- **Estratégia:** Hanmer: **Complete Parameter Checking** (taxa tem de ser número finito em [`RATE_MIN`, `RATE_MAX`]; preço número finito > 0) + **Error Containment Barrier** (o client rejeita; o orquestrador barra de novo antes do `/sell`, de `/sales` e da resposta). Taxa inválida conta como erro no Circuit Breaker.
+- **Código:** [`utils/validate.ts`](imd-travel/src/utils/validate.ts), [`clients/exchange.service.ts`](imd-travel/src/clients/exchange.service.ts), `getFlight` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts), barreira em [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts).
+- **Teste:** [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) resposta e resposta 50% → [`tests/evidencia-p2-p4.txt`](tests/evidencia-p2-p4.txt); [`validate.spec.ts`](imd-travel/src/utils/validate.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts).
+
+### P3 — ≤ 1 assento por compra
+
+- **Estratégia:** Hanmer: **Limit Retries** com limite **zero** para o `POST /sell`, que não é idempotente (semântica _at-most-once_): uma única chamada, nenhum retry no client, no breaker ou no orquestrador, e nenhuma "nova tentativa para descobrir". Circuito aberto não envia nada.
+- **Código:** `sell` em [`clients/airlineshub.service.ts`](imd-travel/src/clients/airlineshub.service.ts) e [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts).
+- **Teste:** [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) omissao e 4 falhas juntas (`/sell` por `cid` no log do AirlinesHub ≤ 1; assentos consumidos = `/sell` recebidos); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts).
+
+### P4 — Resposta honesta
+
+- **Estratégia:** Hanmer: **Fault Correlation** (pelo sintoma — recusa, timeout, conexão cortada — decide se o `/sell` pode ter chegado ao AirlinesHub: campo `sent` do `DependencyError`) + **Marked Data** (a resposta leva `degraded`/`degradations`; a venda incerta é gravada em `/sales` com `confirmed: false`).
+- **Código:** [`utils/http-client.ts`](imd-travel/src/utils/http-client.ts) (`sent`), [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts), [`tickets/tickets.controller.ts`](imd-travel/src/tickets/tickets.controller.ts).
+- **Teste:** [`tests/teste-p2-p4.sh`](tests/teste-p2-p4.sh) normal, omissao, crash; [`cenario.sh`](cenario.sh) → [`tests/evidencia-cenarios.txt`](tests/evidencia-cenarios.txt); [`http-client.spec.ts`](imd-travel/src/utils/http-client.spec.ts), [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts).
+
+### P5 — Fidelity não essencial
+
+- **Estratégia:** Hanmer: **Queue for Resources** (obrigações aguardam no outbox SQLite; o worker processa lotes quando o Fidelity volta) + **Deferrable Work** (a compra termina sem esperar o bônus) + **Acknowledgement** (crédito incerto é conferido por `GET /points` antes de reenviar o `POST /bonus`). A fila ainda não tem limite global de tamanho.
+- **Código:** [`outbox/outbox.service.ts`](imd-travel/src/outbox/outbox.service.ts), [`outbox/outbox.store.ts`](imd-travel/src/outbox/outbox.store.ts).
+- **Teste:** [`tests/teste-p5.sh`](tests/teste-p5.sh) cobre `pending`, `uncertain`, reinício e crédito único → [`tests/evidencia-p5.txt`](tests/evidencia-p5.txt); seção 7 do [`testes.sh`](testes.sh) → [`tests/evidencia-testes-fault-tolerant.txt`](tests/evidencia-testes-fault-tolerant.txt); [`outbox.service.spec.ts`](imd-travel/src/outbox/outbox.service.spec.ts).
+
+### P6 — Compra sob Tempo e Resposta
+
+- **Estratégia:** Hanmer: **Expansive Automatic Controls** (caminho alternativo pelo cache quando `/flight` ou `/convert` falha: último preço válido do mesmo voo e dia ou última taxa válida) + **Marked Data** (a resposta marca o uso do dado em cache com `degraded` e `degradations`). O dado só é usado dentro da idade máxima declarada; sem dado recente, 503 antes do `/sell`.
+- **Código:** [`tickets/quote-cache.service.ts`](imd-travel/src/tickets/quote-cache.service.ts), [`tickets/tickets.service.ts`](imd-travel/src/tickets/tickets.service.ts).
+- **Teste:** [`tests/teste-p6.sh`](tests/teste-p6.sh) → [`tests/evidencia-p6.txt`](tests/evidencia-p6.txt); [`tickets.service.spec.ts`](imd-travel/src/tickets/tickets.service.spec.ts).
+
+### P7 — Falha rápida e volta sozinha
+
+- **Estratégia:** **Circuit Breaker** (opossum), um por endpoint: `flight`, `convert`, `sell`, `bonus` (Nygard, _Release It!_). Hanmer: _Leaky Bucket Counter_ (conta erros numa janela para separar falha persistente de transitória).
+- **Código:** [`utils/circuit-breaker.ts`](imd-travel/src/utils/circuit-breaker.ts), `clients/*.service.ts`.
+- **Teste:** [`tests/teste-p1-p7.sh`](tests/teste-p1-p7.sh) parte B → [`tests/evidencia-p1-p7.txt`](tests/evidencia-p1-p7.txt).
 
 ## Estratégias
 
