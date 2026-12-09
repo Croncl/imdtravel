@@ -1,0 +1,322 @@
+Trechos de log da execução FAULT-TOLERANT (2026-12-09T21:40:32Z). Um X-Correlation-Id por linha de evidência.
+
+== rate.rejected — caminho da compra ft-20261209184019-44
+   21:40:53.825  airlineshub  ft-20261209184019-44  requisicao.recebida  method=GET path=/flight?flight=IMD300&day=2026-12-01 cidGerado=false
+   21:40:53.825  airlineshub  ft-20261209184019-44  falha.aplicada  ms=1498  endpoint=/flight tipo=tempo disparou=false fimJanela=2026-12-09T21:40:55.323Z
+   21:40:54.824  imdtravel  ft-20261209184019-44  call.flight  ms=1001  error=timeout budgetMs=1000
+   21:40:54.824  imdtravel  ft-20261209184019-44  price.from_cache  ms=1001  ageMs=21997
+   21:40:54.825  exchange  ft-20261209184019-44  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:54.826  exchange  ft-20261209184019-44  falha.disparada  endpoint=/convert tipo=resposta p=0.1 ttlSec=5 fimJanela=2026-12-09T21:40:59.826Z
+   21:40:54.835  exchange  ft-20261209184019-44  falha.corrupcao  variante=negativo rateReal=5.5141 rateEnviado=-5.5141
+   21:40:54.836  exchange  ft-20261209184019-44  falha.aplicada  endpoint=/convert tipo=resposta disparou=true fimJanela=2026-12-09T21:40:59.826Z
+   21:40:54.836  exchange  ft-20261209184019-44  resposta.enviada  ms=11  method=GET path=/convert status=200
+   21:40:54.837  imdtravel  ft-20261209184019-44  call.convert  ms=13  status=200
+   21:40:54.838  imdtravel  ft-20261209184019-44  rate.rejected  rateRecebido=-5.5141
+   21:40:54.838  imdtravel  ft-20261209184019-44  rate.from_cache  ms=1015  ageMs=510
+   21:40:54.840  airlineshub  ft-20261209184019-44  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:55.203  airlineshub  ft-20261209184019-44  resposta.enviada  ms=363  method=POST path=/sell status=201
+   21:40:55.204  imdtravel  ft-20261209184019-44  call.sell  ms=366  status=201
+   21:40:55.208  fidelity  ft-20261209184019-44  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:55.208  fidelity  ft-20261209184019-44  falha.disparada  endpoint=/bonus tipo=crash p=0.1 ttlSec=5 fimJanela=2026-12-09T21:41:00.208Z
+   21:40:55.209  fidelity  ft-20261209184019-44  falha.aplicada  endpoint=/bonus tipo=crash disparou=true fimJanela=2026-12-09T21:41:00.208Z
+   21:40:55.210  fidelity  ft-20261209184019-44  resposta.omitida  ms=1  method=POST path=/bonus statusOmitido=200
+   21:40:55.211  imdtravel  ft-20261209184019-44  call.bonus  ms=4  error=socket hang up code=ECONNRESET sent=true
+   21:40:55.213  imdtravel  ft-20261209184019-44  bonus.deferred  transactionId=9feef52a-79aa-43ac-bd59-4e22a50e3891 state=uncertain detail=DependencyError: bonus: socket hang up
+   21:40:55.213  imdtravel  ft-20261209184019-44  buy.ok  ms=1390  flight=IMD300 day=2026-12-01 user=ft-20261209184019-u4 degradations=["price-from-cache","rate-from-cache","bonus-deferred"]
+   21:40:55.213  imdtravel  ft-20261209184019-44  http.request  ms=1390  method=POST path=/buyTicket status=201
+   21:40:55.324  airlineshub  ft-20261209184019-44  resposta.enviada  ms=1499  method=GET path=/flight?flight=IMD300&day=2026-12-01 status=200
+   21:41:02.091  imdtravel  ft-20261209184019-44  call.points  ms=3  error=connect ECONNREFUSED 172.20.0.3:8080 code=ECONNREFUSED sent=false
+   21:41:12.090  fidelity  ft-20261209184019-44  requisicao.recebida  method=GET path=/points?user=ft-20261209184019-u4 cidGerado=false
+   21:41:12.091  fidelity  ft-20261209184019-44  resposta.enviada  ms=1  method=GET path=/points?user=ft-20261209184019-u4 status=200
+   21:41:12.092  imdtravel  ft-20261209184019-44  call.points  ms=4  status=200
+   21:41:12.094  imdtravel  ft-20261209184019-44  bonus.retry_after_recovery  transactionId=9feef52a-79aa-43ac-bd59-4e22a50e3891
+   21:41:17.094  imdtravel  ft-20261209184019-44  bonus.deferred  transactionId=9feef52a-79aa-43ac-bd59-4e22a50e3891 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:27.094  fidelity  ft-20261209184019-44  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:27.096  fidelity  ft-20261209184019-44  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:41:27.096  imdtravel  ft-20261209184019-44  call.bonus  ms=4  status=201
+   21:41:27.097  imdtravel  ft-20261209184019-44  bonus.delivered  transactionId=9feef52a-79aa-43ac-bd59-4e22a50e3891
+
+== sell.unconfirmed — caminho da compra ft-20261209184019-22
+   21:40:42.819  imdtravel  ft-20261209184019-22  price.from_cache  ageMs=10472
+   21:40:42.821  exchange  ft-20261209184019-22  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:42.822  exchange  ft-20261209184019-22  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:42.823  imdtravel  ft-20261209184019-22  call.convert  ms=4  status=200
+   21:40:42.824  airlineshub  ft-20261209184019-22  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:42.824  airlineshub  ft-20261209184019-22  falha.disparada  endpoint=/sell tipo=omissao p=0.1 ttlSec=5 fimJanela=2026-12-09T21:40:47.824Z
+   21:40:43.601  airlineshub  ft-20261209184019-22  falha.aplicada  ms=4223  endpoint=/sell tipo=omissao disparou=true fimJanela=2026-12-09T21:40:47.824Z statusOmitido=201
+   21:40:44.822  imdtravel  ft-20261209184019-22  call.sell  ms=1999  error=timeout budgetMs=2000
+   21:40:44.823  imdtravel  ft-20261209184019-22  sell.unconfirmed  ms=2004  flight=IMD200 day=2026-12-01 user=ft-20261209184019-u2 reason=timeout detail=sell excedeu 2000ms
+   21:40:44.829  fidelity  ft-20261209184019-22  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:44.831  fidelity  ft-20261209184019-22  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:40:44.832  imdtravel  ft-20261209184019-22  call.bonus  ms=4  status=201
+   21:40:44.833  imdtravel  ft-20261209184019-22  bonus.delivered  transactionId=unconfirmed:93706e94-72a9-4560-aa56-a48d066e1d16
+   21:40:44.833  imdtravel  ft-20261209184019-22  buy.unconfirmed  ms=2014  flight=IMD200 day=2026-12-01 user=ft-20261209184019-u2 degradations=["price-from-cache","sell-unconfirmed"]
+   21:40:44.833  imdtravel  ft-20261209184019-22  http.request  ms=2014  method=POST path=/buyTicket status=200
+   21:40:47.825  airlineshub  ft-20261209184019-22  resposta.omitida  ms=5000  method=POST path=/sell statusOmitido=201
+
+== price.from_cache — caminho da compra ft-20261209184019-23
+   21:40:43.321  imdtravel  ft-20261209184019-23  price.from_cache  ageMs=10494
+   21:40:43.322  exchange  ft-20261209184019-23  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:43.323  exchange  ft-20261209184019-23  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:43.324  imdtravel  ft-20261209184019-23  call.convert  ms=3  status=200
+   21:40:43.325  airlineshub  ft-20261209184019-23  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:44.149  airlineshub  ft-20261209184019-23  falha.aplicada  ms=3675  endpoint=/sell tipo=omissao disparou=false fimJanela=2026-12-09T21:40:47.824Z statusOmitido=201
+   21:40:45.324  imdtravel  ft-20261209184019-23  call.sell  ms=2000  error=timeout budgetMs=2000
+   21:40:45.324  imdtravel  ft-20261209184019-23  sell.unconfirmed  ms=2003  flight=IMD300 day=2026-12-01 user=ft-20261209184019-u3 reason=timeout detail=sell excedeu 2000ms
+   21:40:45.330  fidelity  ft-20261209184019-23  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:45.332  fidelity  ft-20261209184019-23  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:40:45.332  imdtravel  ft-20261209184019-23  call.bonus  ms=3  status=201
+   21:40:45.333  imdtravel  ft-20261209184019-23  bonus.delivered  transactionId=unconfirmed:43c1fbcd-5664-4e7e-a7ee-26785ee19642
+   21:40:45.333  imdtravel  ft-20261209184019-23  buy.unconfirmed  ms=2012  flight=IMD300 day=2026-12-01 user=ft-20261209184019-u3 degradations=["price-from-cache","sell-unconfirmed"]
+   21:40:45.334  imdtravel  ft-20261209184019-23  http.request  ms=2014  method=POST path=/buyTicket status=200
+   21:40:47.825  airlineshub  ft-20261209184019-23  resposta.omitida  ms=4499  method=POST path=/sell statusOmitido=201
+
+== rate.from_cache — caminho da compra ft-20261209184019-45
+   21:40:54.323  airlineshub  ft-20261209184019-45  requisicao.recebida  method=GET path=/flight?flight=IMD100&day=2026-12-02 cidGerado=false
+   21:40:54.323  airlineshub  ft-20261209184019-45  falha.aplicada  ms=1000  endpoint=/flight tipo=tempo disparou=false fimJanela=2026-12-09T21:40:55.323Z
+   21:40:55.321  imdtravel  ft-20261209184019-45  call.flight  ms=1000  error=timeout budgetMs=1000
+   21:40:55.321  imdtravel  ft-20261209184019-45  price.from_cache  ms=1000  ageMs=21996
+   21:40:55.322  exchange  ft-20261209184019-45  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:55.323  exchange  ft-20261209184019-45  falha.corrupcao  variante=negativo rateReal=5.5141 rateEnviado=-5.5141
+   21:40:55.323  exchange  ft-20261209184019-45  falha.aplicada  endpoint=/convert tipo=resposta disparou=false fimJanela=2026-12-09T21:40:59.826Z
+   21:40:55.323  exchange  ft-20261209184019-45  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:55.324  airlineshub  ft-20261209184019-45  resposta.enviada  ms=1001  method=GET path=/flight?flight=IMD100&day=2026-12-02 status=200
+   21:40:55.325  imdtravel  ft-20261209184019-45  call.convert  ms=4  status=200
+   21:40:55.325  imdtravel  ft-20261209184019-45  rate.rejected  rateRecebido=-5.5141
+   21:40:55.325  imdtravel  ft-20261209184019-45  rate.from_cache  ms=1004  ageMs=997
+   21:40:55.326  airlineshub  ft-20261209184019-45  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:55.797  airlineshub  ft-20261209184019-45  resposta.enviada  ms=470  method=POST path=/sell status=201
+   21:40:55.798  imdtravel  ft-20261209184019-45  call.sell  ms=473  status=201
+   21:40:55.804  imdtravel  ft-20261209184019-45  call.bonus  ms=1  error=connect ECONNREFUSED 172.20.0.3:8080 code=ECONNREFUSED sent=false
+   21:40:55.805  imdtravel  ft-20261209184019-45  bonus.deferred  transactionId=3cb1e2c9-2bb7-4ed1-af06-b2f907e9d716 state=pending detail=DependencyError: bonus: connect ECONNREFUSED 172.20.0.3:8080
+   21:40:55.805  imdtravel  ft-20261209184019-45  buy.ok  ms=1484  flight=IMD100 day=2026-12-02 user=ft-20261209184019-u5 degradations=["price-from-cache","rate-from-cache","bonus-deferred"]
+   21:40:55.806  imdtravel  ft-20261209184019-45  http.request  ms=1485  method=POST path=/buyTicket status=201
+   21:41:02.095  imdtravel  ft-20261209184019-45  bonus.deferred  transactionId=3cb1e2c9-2bb7-4ed1-af06-b2f907e9d716 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:12.096  fidelity  ft-20261209184019-45  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:12.096  fidelity  ft-20261209184019-45  falha.janela.fechada  endpoint=/bonus tipo=crash fimJanela=2026-12-09T21:41:05.838Z
+   21:41:12.096  fidelity  ft-20261209184019-45  falha.disparada  endpoint=/bonus tipo=crash p=0.1 ttlSec=5 fimJanela=2026-12-09T21:41:17.096Z
+   21:41:12.097  fidelity  ft-20261209184019-45  falha.aplicada  endpoint=/bonus tipo=crash disparou=true fimJanela=2026-12-09T21:41:17.096Z
+   21:41:12.097  fidelity  ft-20261209184019-45  resposta.omitida  method=POST path=/bonus statusOmitido=200
+   21:41:12.097  imdtravel  ft-20261209184019-45  call.bonus  ms=2  error=socket hang up code=ECONNRESET sent=true
+   21:41:12.099  imdtravel  ft-20261209184019-45  bonus.deferred  transactionId=3cb1e2c9-2bb7-4ed1-af06-b2f907e9d716 state=uncertain detail=DependencyError: bonus: socket hang up
+   21:41:22.090  fidelity  ft-20261209184019-45  requisicao.recebida  method=GET path=/points?user=ft-20261209184019-u5 cidGerado=false
+   21:41:22.094  fidelity  ft-20261209184019-45  resposta.enviada  ms=3  method=GET path=/points?user=ft-20261209184019-u5 status=200
+   21:41:22.095  imdtravel  ft-20261209184019-45  call.points  ms=7  status=200
+   21:41:22.099  imdtravel  ft-20261209184019-45  bonus.retry_after_recovery  transactionId=3cb1e2c9-2bb7-4ed1-af06-b2f907e9d716
+   21:41:27.100  fidelity  ft-20261209184019-45  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:27.101  fidelity  ft-20261209184019-45  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:41:27.102  imdtravel  ft-20261209184019-45  call.bonus  ms=3  status=201
+   21:41:27.103  imdtravel  ft-20261209184019-45  bonus.delivered  transactionId=3cb1e2c9-2bb7-4ed1-af06-b2f907e9d716
+
+== bonus.deferred — caminho da compra ft-20261209184019-46
+   21:40:54.826  airlineshub  ft-20261209184019-46  requisicao.recebida  method=GET path=/flight?flight=IMD200&day=2026-12-02 cidGerado=false
+   21:40:54.826  airlineshub  ft-20261209184019-46  falha.aplicada  ms=497  endpoint=/flight tipo=tempo disparou=false fimJanela=2026-12-09T21:40:55.323Z
+   21:40:55.324  airlineshub  ft-20261209184019-46  resposta.enviada  ms=498  method=GET path=/flight?flight=IMD200&day=2026-12-02 status=200
+   21:40:55.326  imdtravel  ft-20261209184019-46  call.flight  ms=504  status=200
+   21:40:55.327  exchange  ft-20261209184019-46  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:55.328  exchange  ft-20261209184019-46  falha.corrupcao  variante=negativo rateReal=5.5141 rateEnviado=-5.5141
+   21:40:55.328  exchange  ft-20261209184019-46  falha.aplicada  endpoint=/convert tipo=resposta disparou=false fimJanela=2026-12-09T21:40:59.826Z
+   21:40:55.328  exchange  ft-20261209184019-46  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:55.329  imdtravel  ft-20261209184019-46  call.convert  ms=3  status=200
+   21:40:55.329  imdtravel  ft-20261209184019-46  rate.rejected  rateRecebido=-5.5141
+   21:40:55.329  imdtravel  ft-20261209184019-46  rate.from_cache  ms=507  ageMs=1001
+   21:40:55.330  airlineshub  ft-20261209184019-46  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:56.058  airlineshub  ft-20261209184019-46  resposta.enviada  ms=728  method=POST path=/sell status=201
+   21:40:56.059  imdtravel  ft-20261209184019-46  call.sell  ms=730  status=201
+   21:40:56.066  imdtravel  ft-20261209184019-46  call.bonus  ms=1  error=connect ECONNREFUSED 172.20.0.3:8080 code=ECONNREFUSED sent=false
+   21:40:56.067  imdtravel  ft-20261209184019-46  bonus.deferred  transactionId=b494ea6a-4c64-45ac-b3b6-738335be84d1 state=pending detail=DependencyError: bonus: connect ECONNREFUSED 172.20.0.3:8080
+   21:40:56.067  imdtravel  ft-20261209184019-46  buy.ok  ms=1245  flight=IMD200 day=2026-12-02 user=ft-20261209184019-u6 degradations=["rate-from-cache","bonus-deferred"]
+   21:40:56.067  imdtravel  ft-20261209184019-46  http.request  ms=1245  method=POST path=/buyTicket status=201
+   21:41:02.097  imdtravel  ft-20261209184019-46  bonus.deferred  transactionId=b494ea6a-4c64-45ac-b3b6-738335be84d1 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:12.101  imdtravel  ft-20261209184019-46  bonus.deferred  transactionId=b494ea6a-4c64-45ac-b3b6-738335be84d1 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:22.102  imdtravel  ft-20261209184019-46  bonus.deferred  transactionId=b494ea6a-4c64-45ac-b3b6-738335be84d1 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:32.094  fidelity  ft-20261209184019-46  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:32.095  fidelity  ft-20261209184019-46  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:41:32.096  imdtravel  ft-20261209184019-46  call.bonus  ms=4  status=201
+   21:41:32.097  imdtravel  ft-20261209184019-46  bonus.delivered  transactionId=b494ea6a-4c64-45ac-b3b6-738335be84d1
+
+== bonus.uncertain — caminho da compra ft-20261209184019-54
+   21:40:58.826  airlineshub  ft-20261209184019-54  requisicao.recebida  method=GET path=/flight?flight=IMD100&day=2026-12-05 cidGerado=false
+   21:40:58.827  airlineshub  ft-20261209184019-54  resposta.enviada  ms=1  method=GET path=/flight?flight=IMD100&day=2026-12-05 status=200
+   21:40:58.827  imdtravel  ft-20261209184019-54  call.flight  ms=2  status=200
+   21:40:58.828  exchange  ft-20261209184019-54  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:58.829  exchange  ft-20261209184019-54  falha.corrupcao  variante=nao_numerico rateReal=5.5141 rateEnviado="NaN"
+   21:40:58.829  exchange  ft-20261209184019-54  falha.aplicada  endpoint=/convert tipo=resposta disparou=false fimJanela=2026-12-09T21:40:59.826Z
+   21:40:58.829  exchange  ft-20261209184019-54  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:58.830  imdtravel  ft-20261209184019-54  call.convert  ms=3  status=200
+   21:40:58.830  imdtravel  ft-20261209184019-54  rate.rejected  rateRecebido=NaN
+   21:40:58.830  imdtravel  ft-20261209184019-54  rate.from_cache  ms=5  ageMs=4502
+   21:40:58.831  airlineshub  ft-20261209184019-54  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:59.585  airlineshub  ft-20261209184019-54  falha.aplicada  ms=3748  endpoint=/sell tipo=omissao disparou=false fimJanela=2026-12-09T21:41:03.333Z statusOmitido=201
+   21:41:00.830  imdtravel  ft-20261209184019-54  call.sell  ms=2000  error=timeout budgetMs=2000
+   21:41:00.830  imdtravel  ft-20261209184019-54  sell.unconfirmed  ms=2005  flight=IMD100 day=2026-12-05 user=ft-20261209184019-u4 reason=timeout detail=sell excedeu 2000ms
+   21:41:00.838  fidelity  ft-20261209184019-54  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:00.838  fidelity  ft-20261209184019-54  falha.disparada  endpoint=/bonus tipo=crash p=0.1 ttlSec=5 fimJanela=2026-12-09T21:41:05.838Z
+   21:41:00.838  fidelity  ft-20261209184019-54  falha.aplicada  endpoint=/bonus tipo=crash disparou=true fimJanela=2026-12-09T21:41:05.838Z
+   21:41:00.838  fidelity  ft-20261209184019-54  resposta.omitida  method=POST path=/bonus statusOmitido=200
+   21:41:00.839  imdtravel  ft-20261209184019-54  call.bonus  ms=3  error=socket hang up code=ECONNRESET sent=true
+   21:41:00.840  imdtravel  ft-20261209184019-54  bonus.deferred  transactionId=unconfirmed:e161a928-9430-45cc-aa7a-92189102e0ad state=uncertain detail=DependencyError: bonus: socket hang up
+   21:41:00.840  imdtravel  ft-20261209184019-54  buy.unconfirmed  ms=2015  flight=IMD100 day=2026-12-05 user=ft-20261209184019-u4 degradations=["rate-from-cache","sell-unconfirmed","bonus-deferred"]
+   21:41:00.840  imdtravel  ft-20261209184019-54  http.request  ms=2015  method=POST path=/buyTicket status=200
+   21:41:03.333  airlineshub  ft-20261209184019-54  resposta.omitida  ms=4502  method=POST path=/sell statusOmitido=201
+   21:41:07.102  fidelity  ft-20261209184019-54  requisicao.recebida  method=GET path=/points?user=ft-20261209184019-u4 cidGerado=false
+   21:41:07.113  fidelity  ft-20261209184019-54  resposta.enviada  ms=10  method=GET path=/points?user=ft-20261209184019-u4 status=200
+   21:41:07.113  imdtravel  ft-20261209184019-54  call.points  ms=14  status=200
+   21:41:07.114  imdtravel  ft-20261209184019-54  bonus.uncertain  transactionId=unconfirmed:e161a928-9430-45cc-aa7a-92189102e0ad detail=crédito ainda não encontrado
+   21:41:17.103  fidelity  ft-20261209184019-54  requisicao.recebida  method=GET path=/points?user=ft-20261209184019-u4 cidGerado=false
+   21:41:17.105  fidelity  ft-20261209184019-54  resposta.enviada  ms=1  method=GET path=/points?user=ft-20261209184019-u4 status=200
+   21:41:17.105  imdtravel  ft-20261209184019-54  call.points  ms=4  status=200
+   21:41:17.107  imdtravel  ft-20261209184019-54  bonus.retry_after_recovery  transactionId=unconfirmed:e161a928-9430-45cc-aa7a-92189102e0ad
+   21:41:22.109  imdtravel  ft-20261209184019-54  bonus.deferred  transactionId=unconfirmed:e161a928-9430-45cc-aa7a-92189102e0ad state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:32.110  fidelity  ft-20261209184019-54  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:32.112  fidelity  ft-20261209184019-54  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:41:32.112  imdtravel  ft-20261209184019-54  call.bonus  ms=3  status=201
+   21:41:32.113  imdtravel  ft-20261209184019-54  bonus.delivered  transactionId=unconfirmed:e161a928-9430-45cc-aa7a-92189102e0ad
+
+== bonus.retry_after_recovery — caminho da compra ft-20261209184019-49
+   21:40:56.320  airlineshub  ft-20261209184019-49  requisicao.recebida  method=GET path=/flight?flight=IMD200&day=2026-12-03 cidGerado=false
+   21:40:56.321  airlineshub  ft-20261209184019-49  resposta.enviada  ms=1  method=GET path=/flight?flight=IMD200&day=2026-12-03 status=200
+   21:40:56.321  imdtravel  ft-20261209184019-49  call.flight  ms=2  status=200
+   21:40:56.322  exchange  ft-20261209184019-49  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:56.323  exchange  ft-20261209184019-49  falha.corrupcao  variante=zero rateReal=5.5141 rateEnviado=0
+   21:40:56.323  exchange  ft-20261209184019-49  falha.aplicada  endpoint=/convert tipo=resposta disparou=false fimJanela=2026-12-09T21:40:59.826Z
+   21:40:56.323  exchange  ft-20261209184019-49  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:56.324  imdtravel  ft-20261209184019-49  call.convert  ms=3  status=200
+   21:40:56.324  imdtravel  ft-20261209184019-49  rate.rejected  rateRecebido=0
+   21:40:56.324  imdtravel  ft-20261209184019-49  rate.from_cache  ms=5  ageMs=1996
+   21:40:56.325  airlineshub  ft-20261209184019-49  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:56.635  airlineshub  ft-20261209184019-49  resposta.enviada  ms=309  method=POST path=/sell status=201
+   21:40:56.635  imdtravel  ft-20261209184019-49  call.sell  ms=311  status=201
+   21:40:56.639  imdtravel  ft-20261209184019-49  call.bonus  ms=1  error=connect ECONNREFUSED 172.20.0.3:8080 code=ECONNREFUSED sent=false
+   21:40:56.641  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=pending detail=DependencyError: bonus: connect ECONNREFUSED 172.20.0.3:8080
+   21:40:56.641  imdtravel  ft-20261209184019-49  buy.ok  ms=322  flight=IMD200 day=2026-12-03 user=ft-20261209184019-u9 degradations=["rate-from-cache","bonus-deferred"]
+   21:40:56.642  imdtravel  ft-20261209184019-49  http.request  ms=323  method=POST path=/buyTicket status=201
+   21:41:02.104  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:12.108  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:22.112  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=pending detail=DependencyError: bonus: circuito aberto
+   21:41:32.115  fidelity  ft-20261209184019-49  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:41:32.115  fidelity  ft-20261209184019-49  falha.disparada  endpoint=/bonus tipo=crash p=0.1 ttlSec=5 fimJanela=2026-12-09T21:41:37.115Z
+   21:41:32.116  fidelity  ft-20261209184019-49  falha.aplicada  endpoint=/bonus tipo=crash disparou=true fimJanela=2026-12-09T21:41:37.115Z
+   21:41:32.116  fidelity  ft-20261209184019-49  resposta.omitida  method=POST path=/bonus statusOmitido=200
+   21:41:32.116  imdtravel  ft-20261209184019-49  call.bonus  ms=2  error=socket hang up code=ECONNRESET sent=true
+   21:41:32.117  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=uncertain detail=DependencyError: bonus: socket hang up
+   21:41:42.091  fidelity  ft-20261209184019-49  requisicao.recebida  method=GET path=/points?user=ft-20261209184019-u9 cidGerado=false
+   21:41:42.093  fidelity  ft-20261209184019-49  resposta.enviada  ms=1  method=GET path=/points?user=ft-20261209184019-u9 status=200
+   21:41:42.093  imdtravel  ft-20261209184019-49  call.points  ms=4  status=200
+   21:41:42.097  imdtravel  ft-20261209184019-49  bonus.retry_after_recovery  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9
+   21:41:47.097  imdtravel  ft-20261209184019-49  call.bonus  ms=2  error=connect ECONNREFUSED 172.20.0.3:8080 code=ECONNREFUSED sent=false
+   21:41:47.098  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=pending detail=DependencyError: bonus: connect ECONNREFUSED 172.20.0.3:8080
+   21:41:52.129  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=pending detail=DependencyError: bonus: circuito aberto
+   21:42:02.148  fidelity  ft-20261209184019-49  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:42:02.148  fidelity  ft-20261209184019-49  falha.disparada  endpoint=/bonus tipo=crash p=0.1 ttlSec=5 fimJanela=2026-12-09T21:42:07.148Z
+   21:42:02.148  fidelity  ft-20261209184019-49  falha.aplicada  endpoint=/bonus tipo=crash disparou=true fimJanela=2026-12-09T21:42:07.148Z
+   21:42:02.148  fidelity  ft-20261209184019-49  resposta.omitida  method=POST path=/bonus statusOmitido=200
+   21:42:02.149  imdtravel  ft-20261209184019-49  call.bonus  ms=2  error=socket hang up code=ECONNRESET sent=true
+   21:42:02.150  imdtravel  ft-20261209184019-49  bonus.deferred  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9 state=uncertain detail=DependencyError: bonus: socket hang up
+   21:42:12.103  fidelity  ft-20261209184019-49  requisicao.recebida  method=GET path=/points?user=ft-20261209184019-u9 cidGerado=false
+   21:42:12.104  fidelity  ft-20261209184019-49  resposta.enviada  ms=1  method=GET path=/points?user=ft-20261209184019-u9 status=200
+   21:42:12.105  imdtravel  ft-20261209184019-49  call.points  ms=5  status=200
+   21:42:12.109  imdtravel  ft-20261209184019-49  bonus.retry_after_recovery  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9
+   21:42:17.108  fidelity  ft-20261209184019-49  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:42:17.108  fidelity  ft-20261209184019-49  falha.janela.fechada  endpoint=/bonus tipo=crash fimJanela=2026-12-09T21:42:07.148Z
+   21:42:17.109  fidelity  ft-20261209184019-49  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:42:17.110  imdtravel  ft-20261209184019-49  call.bonus  ms=3  status=201
+   21:42:17.112  imdtravel  ft-20261209184019-49  bonus.delivered  transactionId=ddbd8622-7fca-486c-b07b-da5b8e74e2c9
+
+== bonus.delivered — caminho da compra ft-20261209184019-2
+   21:40:32.825  airlineshub  ft-20261209184019-2  requisicao.recebida  method=GET path=/flight?flight=IMD300&day=2026-12-01 cidGerado=false
+   21:40:32.827  airlineshub  ft-20261209184019-2  resposta.enviada  ms=1  method=GET path=/flight?flight=IMD300&day=2026-12-01 status=200
+   21:40:32.827  imdtravel  ft-20261209184019-2  call.flight  ms=4  status=200
+   21:40:32.828  exchange  ft-20261209184019-2  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:32.829  exchange  ft-20261209184019-2  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:32.830  imdtravel  ft-20261209184019-2  call.convert  ms=3  status=200
+   21:40:32.831  airlineshub  ft-20261209184019-2  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:33.163  airlineshub  ft-20261209184019-2  resposta.enviada  ms=331  method=POST path=/sell status=201
+   21:40:33.164  imdtravel  ft-20261209184019-2  call.sell  ms=334  status=201
+   21:40:33.173  fidelity  ft-20261209184019-2  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:33.209  fidelity  ft-20261209184019-2  resposta.enviada  ms=35  method=POST path=/bonus status=201
+   21:40:33.209  imdtravel  ft-20261209184019-2  call.bonus  ms=39  status=201
+   21:40:33.211  imdtravel  ft-20261209184019-2  bonus.delivered  transactionId=707dec3c-159c-49bf-9b5d-477e38c130ab
+   21:40:33.211  imdtravel  ft-20261209184019-2  buy.ok  ms=388  flight=IMD300 day=2026-12-01 user=ft-20261209184019-u2 degradations=[]
+   21:40:33.211  imdtravel  ft-20261209184019-2  http.request  ms=388  method=POST path=/buyTicket status=201
+
+== Circuit Breaker — mudanças de estado (primeiras 12)
+   21:40:37.820  imdtravel  -  cb.open  dependency=flight
+   21:40:47.820  imdtravel  -  cb.halfOpen  dependency=flight
+   21:40:47.825  imdtravel  -  cb.close  dependency=flight
+   21:40:58.830  imdtravel  -  cb.open  dependency=convert
+   21:41:01.830  imdtravel  -  cb.open  dependency=bonus
+   21:41:04.013  imdtravel  -  cb.open  dependency=sell
+   21:41:08.830  imdtravel  -  cb.halfOpen  dependency=convert
+   21:41:09.327  imdtravel  -  cb.close  dependency=convert
+   21:41:11.829  imdtravel  -  cb.halfOpen  dependency=bonus
+   21:41:12.098  imdtravel  -  cb.open  dependency=bonus
+   21:41:14.013  imdtravel  -  cb.halfOpen  dependency=sell
+   21:41:16.326  imdtravel  -  cb.open  dependency=sell
+
+== /sell vendeu e não respondeu (Omissão) — ft-20261209184019-25, status 200
+   resposta: {"transactionId":null,"flight":"IMD200","day":"2026-12-02","user":"ft-20261209184019-u5","valueUSD":432.75,"valueBRL":2384.84,"rate":5.5109,"rateAsOf":"2026-12-09T21:40:42.454055620Z","bonus":432,"degraded":true,"degradations":["price-from-
+   em /sales: {"correlationId":"ft-20261209184019-25","transactionId":null,"confirmed":false,"flight":"IMD200","day":"2026-12-02","user":"ft-20261209184019-u5","valueUSD":432.75,"valueBRL":2384.84,"rate":5.5109,"ts":"2026-12-09T21:40:46.334Z"}
+   21:40:44.321  imdtravel  ft-20261209184019-25  price.from_cache  ageMs=10496
+   21:40:44.322  exchange  ft-20261209184019-25  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:44.323  exchange  ft-20261209184019-25  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:44.324  imdtravel  ft-20261209184019-25  call.convert  ms=3  status=200
+   21:40:44.326  airlineshub  ft-20261209184019-25  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:45.149  airlineshub  ft-20261209184019-25  falha.aplicada  ms=2675  endpoint=/sell tipo=omissao disparou=false fimJanela=2026-12-09T21:40:47.824Z statusOmitido=201
+   21:40:46.324  imdtravel  ft-20261209184019-25  call.sell  ms=2000  error=timeout budgetMs=2000
+   21:40:46.324  imdtravel  ft-20261209184019-25  sell.unconfirmed  ms=2003  flight=IMD200 day=2026-12-02 user=ft-20261209184019-u5 reason=timeout detail=sell excedeu 2000ms
+   21:40:46.331  fidelity  ft-20261209184019-25  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:46.332  fidelity  ft-20261209184019-25  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:40:46.333  imdtravel  ft-20261209184019-25  call.bonus  ms=4  status=201
+   21:40:46.334  imdtravel  ft-20261209184019-25  bonus.delivered  transactionId=unconfirmed:4abc9f30-4a33-4304-a8a8-3f7c0100159b
+   21:40:46.334  imdtravel  ft-20261209184019-25  buy.unconfirmed  ms=2013  flight=IMD200 day=2026-12-02 user=ft-20261209184019-u5 degradations=["price-from-cache","sell-unconfirmed"]
+   21:40:46.334  imdtravel  ft-20261209184019-25  http.request  ms=2013  method=POST path=/buyTicket status=200
+   21:40:47.824  airlineshub  ft-20261209184019-25  resposta.omitida  ms=3498  method=POST path=/sell statusOmitido=201
+
+== Uma compra de cada status HTTP
+
+-- status 200: ft-20261209184019-22 em 2024 ms
+   resposta: {"transactionId":null,"flight":"IMD200","day":"2026-12-01","user":"ft-20261209184019-u2","valueUSD":420.5,"valueBRL":2317.33,"rate":5.5109,"rateAsOf":"2026-12-09T21:40:42.454055620Z","bonus":420,"degraded":true,"degradations":["price-from-c
+   21:40:42.819  imdtravel  ft-20261209184019-22  price.from_cache  ageMs=10472
+   21:40:42.821  exchange  ft-20261209184019-22  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:42.822  exchange  ft-20261209184019-22  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:40:42.823  imdtravel  ft-20261209184019-22  call.convert  ms=4  status=200
+   21:40:42.824  airlineshub  ft-20261209184019-22  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:42.824  airlineshub  ft-20261209184019-22  falha.disparada  endpoint=/sell tipo=omissao p=0.1 ttlSec=5 fimJanela=2026-12-09T21:40:47.824Z
+   21:40:43.601  airlineshub  ft-20261209184019-22  falha.aplicada  ms=4223  endpoint=/sell tipo=omissao disparou=true fimJanela=2026-12-09T21:40:47.824Z statusOmitido=201
+   21:40:44.822  imdtravel  ft-20261209184019-22  call.sell  ms=1999  error=timeout budgetMs=2000
+   21:40:44.823  imdtravel  ft-20261209184019-22  sell.unconfirmed  ms=2004  flight=IMD200 day=2026-12-01 user=ft-20261209184019-u2 reason=timeout detail=sell excedeu 2000ms
+   21:40:44.829  fidelity  ft-20261209184019-22  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:44.831  fidelity  ft-20261209184019-22  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:40:44.832  imdtravel  ft-20261209184019-22  call.bonus  ms=4  status=201
+   21:40:44.833  imdtravel  ft-20261209184019-22  bonus.delivered  transactionId=unconfirmed:93706e94-72a9-4560-aa56-a48d066e1d16
+   21:40:44.833  imdtravel  ft-20261209184019-22  buy.unconfirmed  ms=2014  flight=IMD200 day=2026-12-01 user=ft-20261209184019-u2 degradations=["price-from-cache","sell-unconfirmed"]
+   21:40:44.833  imdtravel  ft-20261209184019-22  http.request  ms=2014  method=POST path=/buyTicket status=200
+   21:40:47.825  airlineshub  ft-20261209184019-22  resposta.omitida  ms=5000  method=POST path=/sell statusOmitido=201
+
+-- status 201: ft-20261209184019-1 em 972 ms
+   resposta: {"transactionId":"099b5e30-5837-4777-8651-815f54cfa651","flight":"IMD200","day":"2026-12-01","user":"ft-20261209184019-u1","valueUSD":420.5,"valueBRL":2312.75,"rate":5.5,"rateAsOf":"2026-12-09T21:40:22.452010285Z","bonus":420,"degraded":fal
+   21:40:32.329  airlineshub  ft-20261209184019-1  requisicao.recebida  method=GET path=/flight?flight=IMD200&day=2026-12-01 cidGerado=false
+   21:40:32.345  airlineshub  ft-20261209184019-1  resposta.enviada  ms=15  method=GET path=/flight?flight=IMD200&day=2026-12-01 status=200
+   21:40:32.347  imdtravel  ft-20261209184019-1  call.flight  ms=25  status=200
+   21:40:32.349  exchange  ft-20261209184019-1  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:40:32.360  exchange  ft-20261209184019-1  resposta.enviada  ms=10  method=GET path=/convert status=200
+   21:40:32.361  imdtravel  ft-20261209184019-1  call.convert  ms=14  status=200
+   21:40:32.362  airlineshub  ft-20261209184019-1  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:40:33.271  airlineshub  ft-20261209184019-1  resposta.enviada  ms=908  method=POST path=/sell status=201
+   21:40:33.272  imdtravel  ft-20261209184019-1  call.sell  ms=911  status=201
+   21:40:33.277  fidelity  ft-20261209184019-1  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:40:33.279  fidelity  ft-20261209184019-1  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:40:33.279  imdtravel  ft-20261209184019-1  call.bonus  ms=4  status=201
+   21:40:33.280  imdtravel  ft-20261209184019-1  bonus.delivered  transactionId=099b5e30-5837-4777-8651-815f54cfa651
+   21:40:33.280  imdtravel  ft-20261209184019-1  buy.ok  ms=959  flight=IMD200 day=2026-12-01 user=ft-20261209184019-u1 degradations=[]
+   21:40:33.281  imdtravel  ft-20261209184019-1  http.request  ms=960  method=POST path=/buyTicket status=201
+
+-- status 503: ft-20261209184019-5 em 1013 ms
+   resposta: {"error":"dependência indisponível","dependency":"flight","reason":"timeout","detail":"flight excedeu 1000ms"}
+   21:40:34.320  airlineshub  ft-20261209184019-5  requisicao.recebida  method=GET path=/flight?flight=IMD300&day=2026-12-02 cidGerado=false
+   21:40:34.321  airlineshub  ft-20261209184019-5  falha.disparada  endpoint=/flight tipo=tempo p=0.1 ttlSec=5 fimJanela=2026-12-09T21:40:39.321Z
+   21:40:34.321  airlineshub  ft-20261209184019-5  falha.aplicada  ms=5000  endpoint=/flight tipo=tempo disparou=true fimJanela=2026-12-09T21:40:39.321Z
+   21:40:35.321  imdtravel  ft-20261209184019-5  call.flight  ms=1002  error=timeout budgetMs=1000
+   21:40:35.322  imdtravel  ft-20261209184019-5  http.request  ms=1003  method=POST path=/buyTicket status=503
+   21:40:39.322  airlineshub  ft-20261209184019-5  resposta.enviada  ms=5001  method=GET path=/flight?flight=IMD300&day=2026-12-02 status=200

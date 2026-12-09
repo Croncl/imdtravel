@@ -1,0 +1,107 @@
+[
+  {
+    "flight": "IMD100",
+    "day": "2026-12-01",
+    "seatsAvailable": 19
+  },
+  {
+    "flight": "IMD100",
+    "day": "2026-12-02",
+    "seatsAvailable": 17
+  },
+  {
+    "flight": "IMD100",
+    "day": "2026-12-03",
+    "seatsAvailable": 18
+  },
+  {
+    "flight": "IMD100",
+    "day": "2026-12-04",
+    "seatsAvailable": 18
+  },
+  {
+    "flight": "IMD100",
+    "day": "2026-12-05",
+    "seatsAvailable": 17
+  },
+  {
+    "flight": "IMD100",
+    "day": "2026-12-06",
+    "seatsAvailable": 17
+  },
+  {
+    "flight": "IMD100",
+    "day": "2026-12-07",
+    "seatsAvailable": 19
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-01",
+    "seatsAvailable": 16
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-02",
+    "seatsAvailable": 16
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-03",
+    "seatsAvailable": 18
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-04",
+    "seatsAvailable": 18
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-05",
+    "seatsAvailable": 17
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-06",
+    "seatsAvailable": 19
+  },
+  {
+    "flight": "IMD200",
+    "day": "2026-12-07",
+    "seatsAvailable": 19
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-01",
+    "seatsAvailable": 16
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-02",
+    "seatsAvailable": 18
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-03",
+    "seatsAvailable": 18
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-04",
+    "seatsAvailable": 17
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-05",
+    "seatsAvailable": 17
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-06",
+    "seatsAvailable": 19
+  },
+  {
+    "flight": "IMD300",
+    "day": "2026-12-07",
+    "seatsAvailable": 18
+  }
+]

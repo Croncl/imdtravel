@@ -1,0 +1,72 @@
+Trechos de log da execução BASELINE (2026-12-09T21:37:44Z). Um X-Correlation-Id por linha de evidência.
+
+== Venda gravada com valor inválido (P2) — bl-20261209183730-41
+   em /sales: {"correlationId":"bl-20261209183730-41","transactionId":"adff57d4-93a9-4bf0-8986-ae00c9eb27b5","flight":"IMD300","day":"2026-12-07","user":"bl-20261209183730-u1","valueUSD":584,"valueBRL":null,"rate":"5,50","ts":"2026-12-09T21:38:04.616Z"}
+   21:38:04.220  airlineshub  bl-20261209183730-41  requisicao.recebida  method=GET path=/flight?flight=IMD300&day=2026-12-07 cidGerado=false
+   21:38:04.220  airlineshub  bl-20261209183730-41  falha.janela.fechada  endpoint=/flight tipo=tempo fimJanela=2026-12-09T21:38:04.218Z
+   21:38:04.221  airlineshub  bl-20261209183730-41  resposta.enviada  method=GET path=/flight?flight=IMD300&day=2026-12-07 status=200
+   21:38:04.224  exchange  bl-20261209183730-41  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:38:04.224  imdtravel  bl-20261209183730-41  call.flight  ms=7  status=200
+   21:38:04.226  exchange  bl-20261209183730-41  falha.corrupcao  variante=nao_numerico rateReal=5.4875 rateEnviado="5,50"
+   21:38:04.226  exchange  bl-20261209183730-41  falha.aplicada  endpoint=/convert tipo=resposta disparou=false fimJanela=2026-12-09T21:38:09.225Z
+   21:38:04.226  exchange  bl-20261209183730-41  resposta.enviada  ms=1  method=GET path=/convert status=200
+   21:38:04.231  imdtravel  bl-20261209183730-41  call.convert  ms=7  status=200
+   21:38:04.232  airlineshub  bl-20261209183730-41  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:38:04.610  airlineshub  bl-20261209183730-41  resposta.enviada  ms=378  method=POST path=/sell status=201
+   21:38:04.611  imdtravel  bl-20261209183730-41  call.sell  ms=380  status=201
+   21:38:04.614  fidelity  bl-20261209183730-41  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:38:04.614  fidelity  bl-20261209183730-41  falha.janela.fechada  endpoint=/bonus tipo=crash fimJanela=2026-12-09T21:38:00.691Z
+   21:38:04.616  fidelity  bl-20261209183730-41  resposta.enviada  ms=2  method=POST path=/bonus status=201
+   21:38:04.616  imdtravel  bl-20261209183730-41  call.bonus  ms=5  status=201
+   21:38:04.617  imdtravel  bl-20261209183730-41  buy.ok  ms=400  flight=IMD300 day=2026-12-07 user=bl-20261209183730-u1
+   21:38:04.617  imdtravel  bl-20261209183730-41  http.request  ms=400  method=POST path=/buyTicket status=201
+
+== /sell vendeu e não respondeu (Omissão) — bl-20261209183730-4, status 500
+   resposta: {"error":"dependência indisponível","detail":"socket hang up"}
+   em /sales: nenhuma venda registrada
+   21:37:45.719  airlineshub  bl-20261209183730-4  requisicao.recebida  method=GET path=/flight?flight=IMD200&day=2026-12-02 cidGerado=false
+   21:37:45.719  airlineshub  bl-20261209183730-4  falha.aplicada  ms=3504  endpoint=/flight tipo=tempo disparou=false fimJanela=2026-12-09T21:37:49.223Z
+   21:37:49.253  airlineshub  bl-20261209183730-4  resposta.enviada  ms=3534  method=GET path=/flight?flight=IMD200&day=2026-12-02 status=200
+   21:37:49.263  imdtravel  bl-20261209183730-4  call.flight  ms=3547  status=200
+   21:37:49.265  exchange  bl-20261209183730-4  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:37:49.282  exchange  bl-20261209183730-4  resposta.enviada  ms=16  method=GET path=/convert status=200
+   21:37:49.291  imdtravel  bl-20261209183730-4  call.convert  ms=28  status=200
+   21:37:49.292  airlineshub  bl-20261209183730-4  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:37:49.905  airlineshub  bl-20261209183730-4  falha.aplicada  ms=4385  endpoint=/sell tipo=omissao disparou=false fimJanela=2026-12-09T21:37:54.290Z statusOmitido=201
+   21:37:54.290  airlineshub  bl-20261209183730-4  resposta.omitida  ms=4998  method=POST path=/sell statusOmitido=201
+   21:37:54.293  imdtravel  bl-20261209183730-4  http.request  ms=8577  method=POST path=/buyTicket status=500
+
+== Uma compra de cada status HTTP
+
+-- status 201: bl-20261209183730-3 em 4536 ms
+   resposta: {"transactionId":"fb53059a-38f3-4e9c-98cf-7d48a579fe6c","flight":"IMD100","day":"2026-12-02","user":"bl-20261209183730-u3","valueUSD":362.75,"valueBRL":1990.66,"rate":5.4877,"rateAsOf":"2026-12-09T21:37:44.730787888Z","bonus":362}
+   21:37:45.219  airlineshub  bl-20261209183730-3  requisicao.recebida  method=GET path=/flight?flight=IMD100&day=2026-12-02 cidGerado=false
+   21:37:45.219  airlineshub  bl-20261209183730-3  falha.aplicada  ms=4004  endpoint=/flight tipo=tempo disparou=false fimJanela=2026-12-09T21:37:49.223Z
+   21:37:49.253  airlineshub  bl-20261209183730-3  resposta.enviada  ms=4033  method=GET path=/flight?flight=IMD100&day=2026-12-02 status=200
+   21:37:49.260  imdtravel  bl-20261209183730-3  call.flight  ms=4043  status=200
+   21:37:49.265  exchange  bl-20261209183730-3  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:37:49.281  exchange  bl-20261209183730-3  resposta.enviada  ms=15  method=GET path=/convert status=200
+   21:37:49.284  imdtravel  bl-20261209183730-3  call.convert  ms=24  status=200
+   21:37:49.285  airlineshub  bl-20261209183730-3  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:37:49.738  airlineshub  bl-20261209183730-3  resposta.enviada  ms=452  method=POST path=/sell status=201
+   21:37:49.738  imdtravel  bl-20261209183730-3  call.sell  ms=454  status=201
+   21:37:49.740  fidelity  bl-20261209183730-3  requisicao.recebida  method=POST path=/bonus cidGerado=false
+   21:37:49.741  fidelity  bl-20261209183730-3  resposta.enviada  ms=1  method=POST path=/bonus status=201
+   21:37:49.741  imdtravel  bl-20261209183730-3  call.bonus  ms=3  status=201
+   21:37:49.741  imdtravel  bl-20261209183730-3  buy.ok  ms=4524  flight=IMD100 day=2026-12-02 user=bl-20261209183730-u3
+   21:37:49.742  imdtravel  bl-20261209183730-3  http.request  ms=4525  method=POST path=/buyTicket status=201
+
+-- status 500: bl-20261209183730-1 em 5794 ms
+   resposta: {"error":"dependência indisponível","detail":"connect ECONNREFUSED 172.20.0.3:8080"}
+   21:37:44.222  airlineshub  bl-20261209183730-1  requisicao.recebida  method=GET path=/flight?flight=IMD200&day=2026-12-01 cidGerado=false
+   21:37:44.223  airlineshub  bl-20261209183730-1  falha.disparada  endpoint=/flight tipo=tempo p=0.1 ttlSec=5 fimJanela=2026-12-09T21:37:49.223Z
+   21:37:44.223  airlineshub  bl-20261209183730-1  falha.aplicada  ms=5000  endpoint=/flight tipo=tempo disparou=true fimJanela=2026-12-09T21:37:49.223Z
+   21:37:49.253  airlineshub  bl-20261209183730-1  resposta.enviada  ms=5030  method=GET path=/flight?flight=IMD200&day=2026-12-01 status=200
+   21:37:49.260  imdtravel  bl-20261209183730-1  call.flight  ms=5045  status=200
+   21:37:49.266  exchange  bl-20261209183730-1  requisicao.recebida  method=GET path=/convert cidGerado=false
+   21:37:49.282  exchange  bl-20261209183730-1  resposta.enviada  ms=16  method=GET path=/convert status=200
+   21:37:49.284  imdtravel  bl-20261209183730-1  call.convert  ms=24  status=200
+   21:37:49.285  airlineshub  bl-20261209183730-1  requisicao.recebida  method=POST path=/sell cidGerado=false
+   21:37:49.993  airlineshub  bl-20261209183730-1  resposta.enviada  ms=707  method=POST path=/sell status=201
+   21:37:49.993  imdtravel  bl-20261209183730-1  call.sell  ms=709  status=201
+   21:37:49.995  imdtravel  bl-20261209183730-1  http.request  ms=5780  method=POST path=/buyTicket status=500

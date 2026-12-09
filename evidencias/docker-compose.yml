@@ -1,0 +1,96 @@
+# Parte 3 — execução comparativa. Usado só pelo evidencias/executar.sh.
+#
+# Igual ao docker-compose.yml da raiz, com duas diferenças:
+#   - o IMDTravel é construído de IMDTRAVEL_SRC, o código extraído da tag escolhida
+#     (BASELINE ou FAULT-TOLERANT), e a imagem leva o nome da versão;
+#   - as dependências usam sempre a imagem `parte2`, com as quatro falhas configuráveis.
+# As variáveis da Parte 2 (BUY_DEADLINE_MS, CB_*, ...) são ignoradas pela BASELINE.
+
+x-healthcheck: &healthcheck
+  test: ["CMD-SHELL", "curl -fsS http://localhost:$${PORT}/health"]
+  interval: 5s
+  timeout: 3s
+  retries: 5
+  start_period: 40s
+
+services:
+  airlineshub:
+    image: gibeonufrn/imdtravel-airlineshub:parte2
+    environment:
+      PORT: 8080
+      CATALOG_FLIGHTS: IMD100,IMD200,IMD300
+      CATALOG_BASE_PRICES: 350.50,420.50,510.50
+      CATALOG_PRICE_STEP_PER_DAY: 12.25
+      CATALOG_START_DATE: "2026-12-01"   # entre aspas: sem elas o YAML lê como timestamp
+      CATALOG_DAYS: 7
+      CATALOG_SEATS: 20
+      SELL_MIN_MS: 300
+      SELL_MAX_MS: 900
+      FAULT_FLIGHT_P: ${FAULT_FLIGHT_P:?}
+      FAULT_FLIGHT_TTL_SEC: ${FAULT_FLIGHT_TTL_SEC:?}
+      FAULT_SELL_P: ${FAULT_SELL_P:?}
+      FAULT_SELL_TTL_SEC: ${FAULT_SELL_TTL_SEC:?}
+    healthcheck: *healthcheck
+
+  exchange:
+    image: gibeonufrn/imdtravel-exchange:parte2
+    environment:
+      PORT: 8080
+      EXCHANGE_INITIAL_RATE: 5.50
+      EXCHANGE_TICK_S: 10
+      EXCHANGE_MAX_STEP_PCT: 0.3
+      EXCHANGE_MIN: 5.00
+      EXCHANGE_MAX: 6.00
+      FAULT_CONVERT_P: ${FAULT_CONVERT_P:?}
+      FAULT_CONVERT_TTL_SEC: ${FAULT_CONVERT_TTL_SEC:?}
+    healthcheck: *healthcheck
+
+  fidelity:
+    image: gibeonufrn/imdtravel-fidelity:parte2
+    environment:
+      PORT: 8080
+      FAULT_BONUS_P: ${FAULT_BONUS_P:?}
+      FAULT_BONUS_TTL_SEC: ${FAULT_BONUS_TTL_SEC:?}
+    healthcheck: *healthcheck
+
+  imdtravel:
+    build: ${IMDTRAVEL_SRC:?}
+    image: imdtravel-p3:${VERSAO:?}
+    environment:
+      PORT: 8080
+      SALES_DIR: /data
+      AIRLINESHUB_URL: http://airlineshub:8080
+      EXCHANGE_URL: http://exchange:8080
+      FIDELITY_URL: http://fidelity:8080
+      # Valores padrão da Parte 2 (README, seção Parâmetros).
+      BUY_DEADLINE_MS: 4500
+      HTTP_TIMEOUT_MS: 3500
+      FLIGHT_TIMEOUT_MS: 1000
+      CONVERT_TIMEOUT_MS: 1000
+      PRICE_CACHE_MAX_AGE_MS: 3600000
+      RATE_CACHE_MAX_AGE_MS: 60000
+      SELL_TIMEOUT_MS: 2000
+      BONUS_TIMEOUT_MS: 1000
+      POINTS_TIMEOUT_MS: 1000
+      OUTBOX_DB_PATH: /data/outbox.sqlite
+      OUTBOX_POLL_MS: 5000
+      OUTBOX_RETRY_MS: 5000
+      OUTBOX_BATCH_SIZE: 25
+      CB_VOLUME_THRESHOLD: 5
+      CB_ROLLING_WINDOW_MS: 20000
+      CB_ERROR_THRESHOLD_PCT: 50
+      CB_RESET_TIMEOUT_MS: 10000
+      RATE_MIN: 5.0
+      RATE_MAX: 6.0
+    ports:
+      - "${P3_PORTA:-18080}:8080"
+    volumes:
+      - sales-data:/data
+    healthcheck: *healthcheck
+    depends_on:
+      airlineshub: { condition: service_healthy }
+      exchange:    { condition: service_healthy }
+      fidelity:    { condition: service_healthy }
+
+volumes:
+  sales-data:

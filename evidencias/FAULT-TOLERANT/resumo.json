@@ -1,0 +1,74 @@
+{
+  "versao": "FAULT-TOLERANT",
+  "commit": "05f57cb",
+  "inicio": "2026-12-09T21:40:32Z",
+  "maquina": "Linux 6.12.118+deb13-amd64 x86_64; 16 CPUs; 41 GB",
+  "parametros": {
+    "FAULT_FLIGHT_P": "0.1",
+    "FAULT_SELL_P": "0.1",
+    "FAULT_BONUS_P": "0.1",
+    "FAULT_FLIGHT_TTL_SEC": "5",
+    "FAULT_CONVERT_P": "0.1",
+    "CURL_MAX_TIME": "30",
+    "FAULT_BONUS_TTL_SEC": "5",
+    "PRAZO_MS": "5000",
+    "ESPERA_FINAL_S": "60",
+    "COMPRAS": "120",
+    "FAULT_CONVERT_TTL_SEC": "5",
+    "INTERVALO_MS": "500",
+    "FAULT_SELL_TTL_SEC": "5"
+  },
+  "comprasTentadas": 120,
+  "duracaoDasComprasS": 60,
+  "concorrenciaMaxima": 5,
+  "comprasConcluidas201": 33,
+  "respostasPorCodigo": {
+    "200": 16,
+    "201": 33,
+    "503": 71
+  },
+  "tempoMs": {
+    "medio": 798,
+    "p95": 2024,
+    "maximo": 3024
+  },
+  "comprasAlemDoPrazo": 0,
+  "vendasEmSales": 49,
+  "vendasComValorInvalido": 0,
+  "vendasNaoConfirmadas": 16,
+  "estoqueLido": "21 de 21 pares",
+  "assentosConsumidos": 49,
+  "assentosSemVendaRegistrada": 0,
+  "sellRecebidosPeloAirlineshub": 49,
+  "maxSellPorCompra": 1,
+  "bonusDevidos": 49,
+  "bonusCreditados": 49,
+  "bonusCreditadosEmDuplicidade": 0,
+  "degradacoes": {
+    "bonus-deferred": 22,
+    "price-from-cache": 16,
+    "rate-from-cache": 34,
+    "sell-unconfirmed": 16
+  },
+  "janelasDeFalha": {
+    "Tempo (/flight)": 5,
+    "Omissão (/sell)": 3,
+    "Resposta (/convert)": 3,
+    "Crash (/bonus)": 6
+  },
+  "eventosDoImdtravel": {
+    "bonus.deferred": 95,
+    "bonus.delivered": 49,
+    "bonus.retry_after_recovery": 6,
+    "bonus.uncertain": 1,
+    "buy.ok": 33,
+    "buy.unconfirmed": 16,
+    "cb.close": 5,
+    "cb.halfOpen": 8,
+    "cb.open": 8,
+    "price.from_cache": 34,
+    "rate.from_cache": 56,
+    "rate.rejected": 31,
+    "sell.unconfirmed": 16
+  }
+}

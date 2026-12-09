@@ -250,24 +250,64 @@ Objetivo: explicar os mecanismos de tolerância a falhas da Parte 2 mostrando o 
 
 Trabalho na branch `parte3`: cada membro cria a sua branch a partir dela e junta de volta em `parte3`; no fim, `parte3` vai para `main`. As tags `BASELINE` e `FAULT-TOLERANT` não podem ser movidas nem apagadas.
 
-## Parâmetros da execução (a calibrar)
+## Como rodar a execução comparativa
 
-| Parâmetro | Valor | Situação |
+Requer Docker com Compose, `git`, `curl` e `jq`. Na raiz do repositório:
+
+```
+./evidencias/executar.sh BASELINE         # ~3 min
+./evidencias/executar.sh FAULT-TOLERANT   # ~3 min
+./evidencias/comparar.sh                  # tabela em evidencias/comparacao.md
+```
+
+O mesmo script roda as duas versões; só muda o argumento. Para cada uma, ele:
+
+1. extrai o código do IMDTravel da tag escolhida (`git archive`), sem mexer na árvore de trabalho;
+2. derruba o ambiente anterior e apaga os volumes (estado limpo: vendas, outbox, estoque e pontos zerados);
+3. sobe o [`evidencias/docker-compose.yml`](evidencias/docker-compose.yml) (projeto `imdtravel-p3`, porta 18080), com as dependências na imagem `parte2` e as quatro falhas ligadas;
+4. dispara as compras em ritmo fixo, uma a cada `INTERVALO_MS`, sem esperar a anterior (concorrência > 1, e o mesmo ritmo nas duas versões);
+5. espera `ESPERA_FINAL_S` e coleta `/sales`, o estoque, os pontos e os logs dos quatro serviços;
+6. calcula o resumo, separa trechos de log de cada mecanismo e derruba o ambiente (`MANTER=1` o deixa de pé).
+
+Saídas em `evidencias/<VERSAO>/`:
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `compras.csv`, `compras.jsonl` | uma linha por compra: `X-Correlation-Id`, status HTTP, tempo, corpo da resposta |
+| `sales.json`, `estoque.json`, `pontos.json`, `health.json` | estado final do IMDTravel, do AirlinesHub e do Fidelity |
+| `logs/*.jsonl` | logs dos quatro serviços |
+| `resumo.json`, `resumo.txt` | as medidas da comparação, os parâmetros e a máquina |
+| `trechos.txt` | o caminho de uma compra por mecanismo, seguido pelo `X-Correlation-Id` nos quatro serviços |
+
+Para testar outros valores sem sobrescrever as evidências, passe as variáveis no ambiente (ex.: `COMPRAS=20 FAULT_SELL_P=0.2 ./evidencias/executar.sh BASELINE`): a saída vai para `evidencias/calibracao/<VERSAO>/`, e `./evidencias/comparar.sh calibracao` compara essas rodadas.
+
+## Parâmetros da execução
+
+Definidos em [`evidencias/parametros.env`](evidencias/parametros.env), iguais nas duas versões. O `comparar.sh` avisa se as duas execuções usaram parâmetros diferentes.
+
+| Parâmetro | Valor | Observação |
 | --- | --- | --- |
-| `FAULT_*_P` (as quatro falhas) | 0.05–0.1 | a calibrar numa rodada curta de 20 compras: cada falha precisa abrir ~5 janelas ou mais, com intervalos entre elas |
-| `FAULT_*_TTL_SEC` | 5 | a confirmar na calibração |
-| Compras por execução | ≥ 100 | obrigatório |
-| Concorrência | 4 | a confirmar (precisa ser > 1) |
+| `FAULT_*_P` (as quatro falhas) | 0.1 | na rodada registrada, cada falha abriu de 3 a 7 janelas por execução |
+| `FAULT_*_TTL_SEC` | 5 | |
+| `COMPRAS` | 120 | a especificação exige ≥ 100 |
+| `INTERVALO_MS` | 500 | 120 compras em ~60 s |
+| `PRAZO_MS` | 5000 | prazo total da compra (P1), usado para contar as compras além do prazo |
+| `CURL_MAX_TIME` | 30 | acima disso a compra conta como "sem resposta" |
+| `ESPERA_FINAL_S` | 60 | tempo para o outbox (P5) terminar antes de contar os bônus |
 | Imagens das dependências | tag `parte2` | iguais nas duas versões |
 
 `p` muito alto (ex.: 0.3) deixa as dependências fora do ar quase o tempo todo: as duas versões falham em tudo e o cache da P6 nunca aquece.
+
+## Vídeo
+
+Link: _a definir_
 
 ## Checklist
 
 **Base comum** (bloqueia o resto)
 
-- [ ] Script `evidencias/executar.sh <BASELINE|FAULT-TOLERANT>`: compose próprio (dependências `parte2` com `FAULT_*`; IMDTravel construído da tag escolhida), estado limpo antes de cada execução, ≥ 100 compras concorrentes, saídas em `evidencias/<versao>/` (CSV por compra, `/sales`, `/status`, logs, resumo) — **Cristovão**
-- [ ] Calibrar e fixar `p` e `ttlSec` — **todos**
+- [x] Script `evidencias/executar.sh <BASELINE|FAULT-TOLERANT>`: compose próprio (dependências `parte2` com `FAULT_*`; IMDTravel construído da tag escolhida), estado limpo antes de cada execução, ≥ 100 compras concorrentes, saídas em `evidencias/<versao>/` (CSV por compra, `/sales`, estoque, pontos, logs, resumo) — **Cristovão**
+- [ ] Calibrar e fixar `p` e `ttlSec` — **todos** (proposta em uso: `p = 0.1`, `ttlSec = 5`)
 
 **Explicação de cada mecanismo e evidência dele em ação** (nome e padrão Hanmer, falha tratada, como funciona, arquivo:linha, parâmetros, limitações, trecho de log com o `X-Correlation-Id`)
 
@@ -277,7 +317,7 @@ Trabalho na branch `parte3`: cada membro cria a sua branch a partir dela e junta
 
 **Execução e comparação**
 
-- [ ] Rodar as duas versões e guardar as saídas em `evidencias/` — **Cristovão**
+- [ ] Rodar as duas versões e guardar as saídas em `evidencias/` — **Cristovão** (rodadas com a proposta; refazer se a calibração mudar)
 - [ ] Tabela de comparação: compras tentadas e concluídas, respostas por código, tempo médio/p95/máximo, compras além do prazo, vendas com valor inválido, assentos sem venda, bônus devidos × creditados — **Matheus**
 - [ ] Para cada diferença entre as versões, o mecanismo que a explica — **cada um, nos seus mecanismos**
 
@@ -288,4 +328,4 @@ Trabalho na branch `parte3`: cada membro cria a sua branch a partir dela e junta
 - [ ] Avaliação: o que melhorou, o que não melhorou e por quê — **todos; Tiago junta**
 - [ ] Relatório em PDF no repositório — **Tiago**
 - [ ] Vídeo de 17–23 min, todos falando, com uma execução real das duas versões; gravação e edição — **Matheus**
-- [ ] README: como rodar contra cada versão, parâmetros usados e link do vídeo — **Cristovão**
+- [ ] README: como rodar contra cada versão, parâmetros usados e link do vídeo — **Cristovão** (falta o link do vídeo)
