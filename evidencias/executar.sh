@@ -6,7 +6,7 @@
 #   ./evidencias/executar.sh BASELINE
 #   ./evidencias/executar.sh FAULT-TOLERANT
 #
-# Os parâmetros (p e ttlSec das falhas, compras, concorrência...) vêm de
+# Os parâmetros (p e ttlSec das falhas, compras, intervalo entre compras...) vêm de
 # evidencias/parametros.env e são os mesmos para as duas versões. Para uma rodada curta
 # de calibração, sobrescreva no terminal: COMPRAS=20 ./evidencias/executar.sh BASELINE
 # (rodadas assim vão para evidencias/calibracao/, não sobrescrevem as oficiais).
