@@ -2,7 +2,11 @@
 
 Projeto da disciplina DIM0534 - Tópicos Especiais em Engenharia de Software IV (DIMAp/UFRN).
 
-Sistema de venda de passagens aéreas. Parte 1: versão BASELINE (tag `BASELINE`), sem tolerância a falhas. Parte 2: tolerância a falhas no IMDTravel (abaixo).
+Sistema de venda de passagens aéreas, feito em três partes:
+
+- **Parte 1:** versão sem tolerância a falhas (tag `BASELINE`).
+- **Parte 2:** falhas injetadas nas dependências e tolerância a falhas no IMDTravel (tag `FAULT-TOLERANT`).
+- **Parte 3:** a demonstração: explicação de cada mecanismo e execução das duas versões com todas as falhas ligadas. Resultado no [relatório](relatorio/relatorio.pdf) ([versão editável em Word](relatorio/relatorio.docx)) e no vídeo.
 
 ## Equipe
 
@@ -244,7 +248,7 @@ O [`cenario.sh`](cenario.sh) é o script de referência que injeta as falhas des
 - **P5 (`crash`)**: o balanço lê `/points` logo após o Fidelity voltar, antes de aguardar a conciliação e o reenvio assíncronos do outbox. Por isso, `5/5/0` nessa leitura não prova perda definitiva dos bônus. Com `p=1`, novas tentativas também podem disparar outra janela de crash enquanto a falha estiver ligada. Use `./tests/teste-p5.sh` para verificar a persistência, a recuperação e o crédito único após desligar a falha.
 - **P6 (`tempo` e `resposta`)**: o script reinicia o IMDTravel e liga a falha antes das compras; o cache em memória começa vazio. Com `p=1`, pode não haver uma leitura válida para usar durante a falha, então respostas 503 são esperadas. Use `./tests/teste-p6.sh` para aquecer preço e taxa com os serviços saudáveis, ligar cada falha sem reiniciar o IMDTravel e verificar o limite de idade dos dados.
 
-# Parte 3 — Pendências
+# Parte 3 — Demonstração
 
 Objetivo: explicar os mecanismos de tolerância a falhas da Parte 2 mostrando o código, e provar que funcionam rodando as versões `BASELINE` e `FAULT-TOLERANT` com as quatro falhas ligadas ao mesmo tempo, com o mesmo procedimento e os mesmos parâmetros. O IMDTravel não muda nesta parte. A especificação é do professor e não está neste repositório.
 
@@ -297,6 +301,10 @@ Definidos em [`evidencias/parametros.env`](evidencias/parametros.env), iguais na
 | Imagens das dependências | tag `parte2` | iguais nas duas versões |
 
 `p` muito alto (ex.: 0.3) deixa as dependências fora do ar quase o tempo todo: as duas versões falham em tudo e o cache da P6 nunca aquece.
+
+## Relatório
+
+[`relatorio/relatorio.pdf`](relatorio/relatorio.pdf) (editável em [`relatorio/relatorio.docx`](relatorio/relatorio.docx); texto também em [`relatorio/relatorio.md`](relatorio/relatorio.md)): os mecanismos e a visão de conjunto, a explicação de cada mecanismo, o procedimento de execução, a comparação das duas versões com as evidências e a avaliação.
 
 ## Vídeo
 

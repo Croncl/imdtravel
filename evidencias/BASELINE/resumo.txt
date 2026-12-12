@@ -1,18 +1,18 @@
 versão                                   BASELINE (dc74bf9)
-máquina                                  Linux 6.12.118+deb13-amd64 x86_64; 16 CPUs; 41 GB
+máquina                                  Linux 6.12.121+deb13-amd64 x86_64; 16 CPUs; 41 GB
 
-compras tentadas                         120 em 66s (máximo de 16 simultâneas)
-compras concluídas (201)                 49
-respostas por código                     201: 49, 500: 71
-tempo de resposta (médio / p95 / máximo) 3290 / 8530 / 9531 ms
-compras além do prazo (5000 ms)          27
-vendas em /sales                         49 (não confirmadas: 0)
-vendas com valor inválido em /sales      24
+compras tentadas                         120 em 64s (máximo de 21 simultâneas)
+compras concluídas (201)                 17
+respostas por código                     201: 17, 500: 103
+tempo de resposta (médio / p95 / máximo) 3642 / 9060 / 10057 ms
+compras além do prazo (5000 ms)          36
+vendas em /sales                         17 (não confirmadas: 0)
+vendas com valor inválido em /sales      11
 assentos consumidos no AirlinesHub       120 (estoque lido: 21 de 21 pares)
-assentos sem venda registrada            71
+assentos sem venda registrada            103
 POST /sell recebidos (máximo por compra) 120 (1)
-bônus devidos × creditados               120 × 49 (duplicados: 0)
+bônus devidos × creditados               120 × 17 (duplicados: 0)
 
-janelas de falha abertas                 Tempo (/flight) 7, Omissão (/sell) 6, Resposta (/convert) 7, Crash (/bonus) 5
+janelas de falha abertas                 Tempo (/flight) 6, Omissão (/sell) 6, Resposta (/convert) 7, Crash (/bonus) 5
 degradações declaradas                   -
-eventos do IMDTravel                     buy.ok 49
+eventos do IMDTravel                     buy.ok 17

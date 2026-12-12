@@ -1,18 +1,18 @@
 versão                                   FAULT-TOLERANT (05f57cb)
-máquina                                  Linux 6.12.118+deb13-amd64 x86_64; 16 CPUs; 41 GB
+máquina                                  Linux 6.12.121+deb13-amd64 x86_64; 16 CPUs; 41 GB
 
-compras tentadas                         120 em 60s (máximo de 5 simultâneas)
-compras concluídas (201)                 33
-respostas por código                     200: 16, 201: 33, 503: 71
-tempo de resposta (médio / p95 / máximo) 798 / 2024 / 3024 ms
+compras tentadas                         120 em 60s (máximo de 7 simultâneas)
+compras concluídas (201)                 19
+respostas por código                     200: 25, 201: 19, 503: 76
+tempo de resposta (médio / p95 / máximo) 886 / 2033 / 3032 ms
 compras além do prazo (5000 ms)          0
-vendas em /sales                         49 (não confirmadas: 16)
+vendas em /sales                         44 (não confirmadas: 25)
 vendas com valor inválido em /sales      0
-assentos consumidos no AirlinesHub       49 (estoque lido: 21 de 21 pares)
+assentos consumidos no AirlinesHub       44 (estoque lido: 21 de 21 pares)
 assentos sem venda registrada            0
-POST /sell recebidos (máximo por compra) 49 (1)
-bônus devidos × creditados               49 × 49 (duplicados: 0)
+POST /sell recebidos (máximo por compra) 44 (1)
+bônus devidos × creditados               44 × 44 (duplicados: 0)
 
-janelas de falha abertas                 Tempo (/flight) 5, Omissão (/sell) 3, Resposta (/convert) 3, Crash (/bonus) 6
-degradações declaradas                   bonus-deferred 22, price-from-cache 16, rate-from-cache 34, sell-unconfirmed 16
-eventos do IMDTravel                     bonus.deferred 95, bonus.delivered 49, bonus.retry_after_recovery 6, bonus.uncertain 1, buy.ok 33, buy.unconfirmed 16, cb.close 5, cb.halfOpen 8, cb.open 8, price.from_cache 34, rate.from_cache 56, rate.rejected 31, sell.unconfirmed 16
+janelas de falha abertas                 Tempo (/flight) 6, Omissão (/sell) 3, Resposta (/convert) 3, Crash (/bonus) 7
+degradações declaradas                   bonus-deferred 33, price-from-cache 15, rate-from-cache 28, sell-unconfirmed 25
+eventos do IMDTravel                     bonus.deferred 115, bonus.delivered 44, bonus.retry_after_recovery 7, bonus.uncertain 1, buy.ok 19, buy.unconfirmed 25, cb.close 8, cb.halfOpen 12, cb.open 12, price.from_cache 32, rate.from_cache 53, rate.rejected 24, sell.unconfirmed 25

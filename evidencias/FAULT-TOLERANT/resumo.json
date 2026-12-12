@@ -1,8 +1,8 @@
 {
   "versao": "FAULT-TOLERANT",
   "commit": "05f57cb",
-  "inicio": "2026-12-09T21:40:32Z",
-  "maquina": "Linux 6.12.118+deb13-amd64 x86_64; 16 CPUs; 41 GB",
+  "inicio": "2026-12-12T17:58:12Z",
+  "maquina": "Linux 6.12.121+deb13-amd64 x86_64; 16 CPUs; 41 GB",
   "parametros": {
     "FAULT_FLIGHT_P": "0.1",
     "FAULT_SELL_P": "0.1",
@@ -20,55 +20,55 @@
   },
   "comprasTentadas": 120,
   "duracaoDasComprasS": 60,
-  "concorrenciaMaxima": 5,
-  "comprasConcluidas201": 33,
+  "concorrenciaMaxima": 7,
+  "comprasConcluidas201": 19,
   "respostasPorCodigo": {
-    "200": 16,
-    "201": 33,
-    "503": 71
+    "200": 25,
+    "201": 19,
+    "503": 76
   },
   "tempoMs": {
-    "medio": 798,
-    "p95": 2024,
-    "maximo": 3024
+    "medio": 886,
+    "p95": 2033,
+    "maximo": 3032
   },
   "comprasAlemDoPrazo": 0,
-  "vendasEmSales": 49,
+  "vendasEmSales": 44,
   "vendasComValorInvalido": 0,
-  "vendasNaoConfirmadas": 16,
+  "vendasNaoConfirmadas": 25,
   "estoqueLido": "21 de 21 pares",
-  "assentosConsumidos": 49,
+  "assentosConsumidos": 44,
   "assentosSemVendaRegistrada": 0,
-  "sellRecebidosPeloAirlineshub": 49,
+  "sellRecebidosPeloAirlineshub": 44,
   "maxSellPorCompra": 1,
-  "bonusDevidos": 49,
-  "bonusCreditados": 49,
+  "bonusDevidos": 44,
+  "bonusCreditados": 44,
   "bonusCreditadosEmDuplicidade": 0,
   "degradacoes": {
-    "bonus-deferred": 22,
-    "price-from-cache": 16,
-    "rate-from-cache": 34,
-    "sell-unconfirmed": 16
+    "bonus-deferred": 33,
+    "price-from-cache": 15,
+    "rate-from-cache": 28,
+    "sell-unconfirmed": 25
   },
   "janelasDeFalha": {
-    "Tempo (/flight)": 5,
+    "Tempo (/flight)": 6,
     "Omissão (/sell)": 3,
     "Resposta (/convert)": 3,
-    "Crash (/bonus)": 6
+    "Crash (/bonus)": 7
   },
   "eventosDoImdtravel": {
-    "bonus.deferred": 95,
-    "bonus.delivered": 49,
-    "bonus.retry_after_recovery": 6,
+    "bonus.deferred": 115,
+    "bonus.delivered": 44,
+    "bonus.retry_after_recovery": 7,
     "bonus.uncertain": 1,
-    "buy.ok": 33,
-    "buy.unconfirmed": 16,
-    "cb.close": 5,
-    "cb.halfOpen": 8,
-    "cb.open": 8,
-    "price.from_cache": 34,
-    "rate.from_cache": 56,
-    "rate.rejected": 31,
-    "sell.unconfirmed": 16
+    "buy.ok": 19,
+    "buy.unconfirmed": 25,
+    "cb.close": 8,
+    "cb.halfOpen": 12,
+    "cb.open": 12,
+    "price.from_cache": 32,
+    "rate.from_cache": 53,
+    "rate.rejected": 24,
+    "sell.unconfirmed": 25
   }
 }
